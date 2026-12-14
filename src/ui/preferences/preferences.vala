@@ -25,6 +25,7 @@ public class Folio.PreferencesWindow : Adw.PreferencesDialog {
 	[GtkChild] unowned Adw.ComboRow long_note_names;
 	[GtkChild] unowned Adw.SpinRow custom_note_width;
 	[GtkChild] unowned Gtk.Switch show_line_numbers;
+	[GtkChild] unowned Gtk.Switch open_in_reading_mode;
 	[GtkChild] unowned Gtk.Switch show_all_notes;
 	[GtkChild] unowned Gtk.Switch notebook_overview;
 	[GtkChild] unowned Gtk.Switch automatic_lists;
@@ -101,6 +102,7 @@ public class Folio.PreferencesWindow : Adw.PreferencesDialog {
 		enable_3_pane.active = settings.get_boolean ("enable-3-pane");
 		enable_3_pane.state_set.connect (on_enable_3_pane_state_changed);
 
+		settings.bind ("open-in-reading-mode", open_in_reading_mode, "active", SettingsBindFlags.DEFAULT);
 		show_line_numbers.active = settings.get_boolean ("show-line-numbers");
 		show_line_numbers.state_set.connect (on_show_line_numbers_state_changed);
 

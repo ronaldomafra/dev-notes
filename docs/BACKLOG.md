@@ -158,8 +158,28 @@ Pedido: deixar o projeto limpo e claro, com README e imagens de instruções de 
 ## 11. Servidor MCP para agentes (Codex, Claude Code) — planejamento (2026-12-14)
 Pedido: um MCP para ajudar a criar notas e importar notas de projetos, usando as ferramentas do app (nota, Mermaid, draw.io); apontar uma pasta e listar pastas, subpastas e arquivos de texto com filtro de tipo (padrão `.md` e `.txt`); criar um notebook e importar a pasta para ele **sem escrever na pasta de origem**.
 - [x] Plano em [PLANO-MCP.md](PLANO-MCP.md), com as decisões do usuário (§7): `.txt` mantido; externos só leitura (escrita com permissão); pasta trazida para um notebook = **pasta vinculada sem cópia**; apagar livre no próprio Dev Notes (lixeira) e com permissão em externos/vinculadas; executável dentro do Flatpak
-- [ ] Fase 0 (prova) — aguardando ordem para começar
-- [ ] Fase 1 notas · Fase 2 pastas vinculadas no app · Fase 3 vincular e permissões pelo MCP · Fase 4 draw.io
+- [x] Fase 0 (prova): `devnotes-mcp` com `list_notebooks`/`read_note`, draw.io fora da tela, diálogo de permissão, elicitation confirmada no Claude Code e no Codex — ver [PLANO-MCP.md §8](PLANO-MCP.md)
+- [x] Fase 1 (notas): listar, buscar, criar notebook/pasta/nota, alterar, inserir Mermaid, apagar (lixeira); permissão em notebooks externos — ver [PLANO-MCP.md §9](PLANO-MCP.md)
+- [x] Fase 2 (app): pastas vinculadas — **Vincular pasta…**, somente leitura com **Permitir edição**, desvincular — ver [PLANO-MCP.md §10](PLANO-MCP.md)
+- [x] Fase 3 (MCP): `scan_folder`, `read_file`, `link_folder`, `unlink_folder`; permissão para escrever em vínculos — ver [PLANO-MCP.md §11](PLANO-MCP.md)
+- [x] Fase 4 (MCP): `create_diagram`, `convert_mermaid_block`, `read_diagram`, `update_diagram`
+- [ ] Teste do usuário e nova versão no repositório
+- [ ] Pasta vinculada cuja origem sumiu: aviso e opção de reapontar
+- [ ] (achado) `icon_type` inválido em `external-notebooks.ini` derruba o app
+
+## 12. Markdown formatado: modo leitura e tabelas (2026-12-14)
+
+Pedido no teste do MCP: o editor herdado do Folio não desenha tabelas (só fonte monoespaçada e centralizada); no
+Android Studio a mesma nota aparece formatada. Também: notas de subpastas pareciam fora da pasta na árvore.
+
+- [x] Árvore: notas recuadas sob o nome da pasta (parecem dentro dela)
+- [x] **Modo leitura** (decisão do usuário: "os dois, por default visualizar"): a nota abre formatada — tabelas,
+  links, código, imagens, Mermaid e desenhos — por `marked` 18.4.1 (MIT, embutido) num WebView sem rede e sem
+  scripts da nota (CSP com nonce). Botão de lápis no cabeçalho e **Ctrl+R** alternam; duplo clique edita naquele
+  trecho; links para outras notas abrem a nota; links web vão para o navegador. Notas novas ou vazias abrem
+  editando. Preferências → **Open notes formatted** desliga.
+- [x] **Tabela dentro do editor**: com o cursor fora, uma grade de verdade (sobreposta; o texto da nota não muda);
+  com o cursor dentro (ou clicando na grade), volta o texto com `|`, agora alinhado à esquerda.
 
 ## Testes
 - `tools/selftest.sh [pasta]` roda o app instalado em modo de autoteste (`src/selftest.vala`): pasta temporária, configurações em memória, sem tocar nas notas reais. Exercita pastas, notas em pastas, mover nota, Mermaid (renderização, erro, clique → código, liga/desliga), notebook externo e recarga por mudança externa; salva capturas em `<pasta>/shots`. Feche o Dev Notes antes de rodar.

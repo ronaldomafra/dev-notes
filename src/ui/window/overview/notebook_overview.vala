@@ -157,7 +157,7 @@ public class Folio.OverviewFolderCard : OverviewCard {
 		height_request = NotebookOverview.FOLDER_H;
 
 		var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8) { margin_bottom = 12 };
-		var icon = new Gtk.Image.from_icon_name ("folder-symbolic") {
+		var icon = new Gtk.Image.from_icon_name (folder.is_link_root ? "insert-link-symbolic" : "folder-symbolic") {
 			pixel_size = 24,
 			halign = Gtk.Align.START,
 			hexpand = true,
@@ -183,7 +183,7 @@ public class Folio.OverviewFolderCard : OverviewCard {
 
 		var header = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
 		header.add_css_class ("overview-popup-header");
-		var icon = new Gtk.Image.from_icon_name ("folder-symbolic");
+		var icon = new Gtk.Image.from_icon_name (folder.is_link_root ? "insert-link-symbolic" : "folder-symbolic");
 		icon.add_css_class ("overview-folder-icon");
 		var title = new Gtk.Label (folder.name) { xalign = 0, hexpand = true, ellipsize = Pango.EllipsizeMode.END };
 		title.add_css_class ("heading");

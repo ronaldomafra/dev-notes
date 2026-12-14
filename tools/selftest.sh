@@ -7,7 +7,8 @@ APP_ID=io.github.ronaldomafra.DevNotes
 OUT="${1:-$(mktemp -d /tmp/devnotes-selftest.XXXXXX)}"
 mkdir -p "$OUT"
 echo "Self-test folder: $OUT"
-if flatpak ps --columns=application | grep -qx "$APP_ID"; then
+# Only the app window counts: devnotes-mcp (run by agents) shares the app ID.
+if pgrep -f "^(/app/bin/)?$APP_ID( |$)" >/dev/null; then
 	echo "Close Dev Notes before running the self-test." >&2
 	exit 2
 fi

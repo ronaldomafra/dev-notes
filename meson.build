@@ -1,7 +1,7 @@
 project(
   'io.github.ronaldomafra.DevNotes',
   ['c', 'vala'],
-  version: '1.0.0',
+  version: '1.1.0',
   meson_version: '>= 0.59.4',
   default_options: [
     'warning_level=2',
@@ -26,6 +26,7 @@ subdir('po')
 subdir('data')
 subdir('src')
 subdir('search-provider')
+subdir('mcp')
 
 # Editores embutidos (sem internet): draw.io enxuto e Excalidraw.
 web_dir = get_option('datadir') / 'dev-notes' / 'web'

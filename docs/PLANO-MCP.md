@@ -1,6 +1,6 @@
 # Plano: servidor MCP do Dev Notes
 
-> Status: **planejamento** (2026-12-14). Decisões do usuário registradas na §7. Nada implementado; implementar só com ordem explícita.
+> Status: **fases 0 a 4 concluídas** (2026-12-14) — ver §8 a §11. Decisões do usuário na §7. Testado pelo usuário e lançado na versão 1.1.0.
 >
 > Pedido: um MCP para Codex, Claude Code e outros agentes ajudarem a criar notas e trazer notas de projetos.
 > Ele usa as ferramentas do app (notas, Mermaid, draw.io), lista pastas e subpastas com filtro de tipo
@@ -80,9 +80,9 @@ Os caminhos de nota são relativos ao notebook (`Backend/Auth flow.md`), como no
 | `list_notes` | `notebook`, `folder?`, `recursive=true` | árvore de pastas e notas (caminho, data, tamanho, se é vinculada) |
 | `read_note` | `notebook`, `path` | conteúdo, `revision` (hash) e diagramas/desenhos ligados |
 | `search_notes` | `query`, `notebook?` | notas que batem, com trecho |
-| `scan_folder` | `path`, `extensions=[".md",".txt"]`, `max_depth=10`, `exclude=[…]`, `include_hidden=false` | pastas, subpastas e arquivos que passam no filtro, com tamanho, data e totais por pasta (para o agente mostrar antes de vincular) |
+| `scan_folder` | `path`, `extensions=[".md",".txt"]` (`["*"]` = todos), `max_depth=10`, `exclude=[…]`, `max_files=1000` (ocultos sempre de fora) | pastas, subpastas e arquivos que passam no filtro, com tamanho, data e totais por pasta (para o agente mostrar antes de vincular) |
 | `read_file` | `path` | lê um arquivo de uma pasta qualquer (somente leitura, limite de tamanho) |
-| `read_diagram` | `notebook`, `path` | XML editável do draw.io |
+| `read_diagram` | `notebook`, `path`, `diagram?` | por desenho: XML editável do draw.io, textos das formas e das setas, `revision` e o Mermaid de origem (se guardado) |
 
 ### 4.2 Escrita
 
@@ -96,14 +96,15 @@ Os caminhos de nota são relativos ao notebook (`Backend/Auth flow.md`), como no
 | `delete_note` | `notebook`, `path` → vai para a **lixeira do Dev Notes** (recuperável) | não em notebook normal; **sim** em externo/vinculada |
 | `link_folder` | `notebook`, `source`, `name?`, `extensions=[".md",".txt"]`, `exclude?` → cria a pasta vinculada (cria o notebook se não existir) | não (a origem não é tocada) |
 | `unlink_folder` | `notebook`, `folder` → remove só o vínculo | não |
+| `rename_linked_folder` | `notebook`, `folder`, `new_name` → troca o apelido (nome no notebook); a pasta no disco não muda | não |
 
 ### 4.3 Diagramas draw.io
 
 | Ferramenta | Parâmetros | Permissão |
 |---|---|---|
-| `create_diagram` | `notebook`, `note`, `mermaid` **ou** `drawio_xml`, `caption?` → gera `assets/<nota>-diagrama-N.drawio.svg` e põe o link na nota, igual ao app | como a escrita (§4.2) |
-| `convert_mermaid_block` | `notebook`, `note`, `index` → mesmo fluxo do botão **Edit** (o código fica como `mermaid-original`) | idem |
-| `update_diagram` | `notebook`, `path`, `drawio_xml` | idem |
+| `create_diagram` | `notebook`, `path`, `mermaid` **ou** `drawio_xml`, `caption?`, `after_heading?`, `revision?` → gera `assets/<nota>-diagrama-N.drawio.svg` e põe o link na nota, igual ao app (com Mermaid, o código fica abaixo como `mermaid-original`) | como a escrita (§4.2) |
+| `convert_mermaid_block` | `notebook`, `path`, `index=0`, `revision?` → mesmo fluxo do botão **Edit** (o código fica como `mermaid-original`) | idem |
+| `update_diagram` | `notebook`, `path`, `diagram`, `mermaid` **ou** `drawio_xml`, `revision?` (do `read_diagram`) | idem |
 
 O SVG é gerado pelo draw.io embutido num WebKit fora da tela (`load` → `export xmlsvg`), o mesmo caminho do editor; o arquivo continua abrindo e editando no app.
 
@@ -144,3 +145,71 @@ Outras regras:
 3. Trazer uma pasta para um notebook existente: **pasta vinculada, sem cópia**, como um link simbólico (§3).
 4. Apagar: **sim** nas notas do próprio Dev Notes (vai para a lixeira); em externos/vinculadas, **pedir permissão**.
 5. Arquitetura: **executável dentro do Flatpak**.
+
+## 8. Resultados da fase 0 (2026-12-14)
+
+- `devnotes-mcp` (pasta `mcp/`) instalado no Flatpak; protocolo MCP por stdio escrito à mão (json-glib).
+  A saída padrão fica só para o protocolo: o fd 1 original é guardado e tudo o mais (logs, avisos) vai para stderr.
+- Ferramentas: `list_notebooks`, `read_note`. Opção `--read-only`.
+- `tools/mcp-test.sh`: 23 verificações de protocolo e ferramentas numa pasta temporária (`DEVNOTES_NOTES_DIR`), mais as provas abaixo. Tudo passando.
+- **draw.io fora da tela**: funciona. Mermaid → `.drawio.svg` (XML sem compressão no atributo `content`, igual ao editor) em ~2 s na primeira vez e ~0,1 s nas seguintes.
+- **Diálogo de permissão**: `Adw.MessageDialog` como janela própria (o `Adw.AlertDialog` precisa de uma janela-mãe, que o processo não tem). Botões: *Allow for This Session*, *Allow Once*, *Deny*; fechar = negar.
+- **Elicitation**: Claude Code 2.1.346 (protocolo 2025-11-25) e Codex 0.169.0 (protocolo 2025-06-18) declaram suporte → a pergunta de permissão aparece no próprio chat; o diálogo fica como reserva.
+- Registro de sessões em `~/.var/app/io.github.ronaldomafra.DevNotes/cache/dev-notes/mcp.log` (cliente, protocolo, elicitation).
+- Registrado nos agentes: `claude mcp add --scope user dev-notes -- flatpak run --command=devnotes-mcp io.github.ronaldomafra.DevNotes` e `codex mcp add dev-notes -- …` (mesmo comando).
+- O código do esquema `devnotes://` saiu de `diagram_editor_window.vala` para `src/ui/diagram/editor_scheme.vala`, usado pelo app e pelo MCP.
+- Armadilhas: `params` é palavra reservada em Vala; campos estáticos de classe só são criados quando existe uma instância (listas estáticas usadas por métodos estáticos precisam ser criadas no primeiro uso); o objeto `Server` precisa viver o processo todo.
+
+## 9. Resultados da fase 1 (2026-12-14)
+
+- Ferramentas novas: `list_notes`, `search_notes`, `create_notebook`, `create_folder`, `create_note`, `update_note`
+  (`replace`/`append`/`prepend`, com `revision`), `add_mermaid` (no fim da nota ou no fim da seção de um título) e
+  `delete_note` (vai para a lixeira do app).
+- Notebook externo: toda escrita pede permissão (§5). Negar ou recusar não altera nada; "uma vez" pergunta de novo na
+  próxima; "nesta sessão" não pergunta mais para aquela pasta. A nota é relida depois da resposta: se mudou enquanto o
+  usuário decidia, a alteração é recusada.
+- `tools/mcp-test.sh`: 53 verificações (o cliente de teste responde às perguntas de permissão).
+- Testes isolados: `DEVNOTES_NOTES_DIR` (notas e lixeira), `DEVNOTES_CONFIG_HOME` e `DEVNOTES_CACHE_HOME`.
+  O Flatpak sempre impõe `XDG_CONFIG_HOME`/`XDG_CACHE_HOME`, então `--env=XDG_…` não funciona dentro do sandbox.
+- Achado no app (antigo): um `icon_type` inválido em `external-notebooks.ini` derruba o app
+  (`NotebookIconType.from_string` cai em `assert_not_reached`).
+
+## 10. Resultados da fase 2 — pastas vinculadas no app (2026-12-14)
+
+- `lib/linked_folders.vala`: registro em `config/dev-notes/linked-folders.ini` (grupos `link-N`: notebook, nome,
+  origem, extensões, exclusões). A origem não é tocada para registrar.
+- O `LocalNotebook` lê a origem ao vivo: só os tipos do filtro, sem pastas ocultas nem as excluídas, sem seguir links
+  simbólicos, e só pastas que têm notas. O app vigia as pastas da origem e o próprio `linked-folders.ini`
+  (um vínculo feito pelo MCP aparece sozinho no app aberto).
+- Interface: menu do notebook → **Vincular pasta…**; ícone de vínculo na barra lateral e na visão geral; menu da pasta
+  sem Renomear/Lixeira e com **Desvincular pasta…**; nota vinculada abre com faixa "somente leitura" e botão
+  **Permitir edição** (vale para a pasta até o app fechar). Enquanto travada: sem digitação, sem barra de formatação,
+  sem diagramas novos, e salvar não grava. Criar, renomear, apagar e criar pasta dentro do vínculo pedem a mesma
+  permissão. Notas não entram nem saem de um vínculo (mover é recusado). Apagar nota vinculada vai para a lixeira do sistema.
+- Renomear ou apagar o notebook atualiza ou remove os vínculos dele.
+- Vários vínculos no mesmo notebook (autoteste pela interface). Uma pasta que **contém** o notebook pode ser
+  vinculada (a leitura pula a pasta do próprio notebook); antes era recusada com "A notebook can't link its own
+  folder", o que no teste do usuário pareceu "não deixa criar mais de um link". Pasta do notebook ou dentro dele
+  continua recusada (já faz parte dele).
+- **Apelido** (pedido no teste do usuário): ao vincular, o app pede o nome da pasta no notebook (sugere o nome da
+  origem); **Rename…** na raiz do vínculo troca só esse nome (`LinkedFolders.rename`). No MCP: `name` do `link_folder`
+  e `rename_linked_folder`.
+- Vale também para notebooks externos (o vínculo não grava nada na pasta do notebook). Primeira versão escondia a
+  opção neles, e quem só tinha um notebook externo não conseguia vincular — corrigido no teste do usuário.
+- Autoteste: +16 verificações (filtro, nada copiado, leitura ao vivo, somente leitura não grava — conferido pelo
+  conteúdo de todos os arquivos da origem —, edição permitida grava no lugar, desvincular mantém os arquivos).
+- Corrigido junto: o autoteste do app agora isola configuração, dados e cache na pasta do teste (o Flatpak ignorava
+  `--env=XDG_…`, e o teste gravava `overview-layout.ini` na configuração real).
+- Ainda não feito: aviso específico quando a origem some (hoje a pasta só some da lista) e "reapontar" a origem.
+
+## 11. Resultados das fases 3 e 4 — MCP (2026-12-14)
+
+- Fase 3: `scan_folder`, `read_file`, `link_folder` (cria o notebook se faltar; recusa notebook externo e vínculo
+  repetido) e `unlink_folder`. `list_notebooks`/`list_notes` mostram os vínculos e se cada nota pode ser alterada.
+  Qualquer escrita dentro de um vínculo pede permissão (chave = pasta de origem), como nos notebooks externos.
+- Fase 4: `create_diagram`, `convert_mermaid_block`, `read_diagram`, `update_diagram`, usando o draw.io embutido
+  fora da tela (~2 s no primeiro diagrama, ~0,1 s nos seguintes). Mesmo formato e nomes do app
+  (`assets/<nota>-diagrama-N.drawio.svg`, modelo sem compressão no SVG). `read_diagram` lê também os rótulos de
+  formas importadas do Mermaid (`<UserObject label=…>`).
+- `tools/mcp-test.sh`: 95 verificações passando, mais as duas provas (draw.io e diálogo).
+

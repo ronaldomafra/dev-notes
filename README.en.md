@@ -20,6 +20,7 @@ Notes stay as plain `.md` files and drawings as `.svg` files next to them, so gi
   - text width and margins are set right from the toolbar.
 - **Folders** inside notebooks, shown as a tree. Notes can be dragged between folders.
 - **Notebook overview**: cards for folders and notes that you can arrange freely, with a preview when you hover over a card.
+- **Formatted notes**: a note opens as a page (tables, links between notes, images, diagrams); **Ctrl+R** or the pencil in the header switch to editing, and a double-click edits that spot. In the editor, tables show as a grid until the cursor enters them.
 - **Mermaid**: ` ```mermaid ` blocks are drawn live in a side panel as you type, and each diagram can be exported as SVG.
 - **draw.io editor (embedded)**:
   - turn a Mermaid diagram into a draw.io diagram, or start a new one;
@@ -30,6 +31,8 @@ Notes stay as plain `.md` files and drawings as `.svg` files next to them, so gi
   - it shows up in the note's preview panel, and a click on **Edit** opens it again;
   - the file is a normal SVG that still holds the editable drawing.
 - **Notebooks anywhere on disk**: point a notebook to an existing folder. Changes made by other programs are picked up automatically.
+- **Linked folders**: show a project's docs folder inside a notebook, live and without copying. It stays read-only until you allow editing.
+- **MCP server for agents** (Claude Code, Codex…): the agent reads, searches and creates notes, links project folders and makes draw.io diagrams. It asks for your permission before changing project folders.
 - **Works offline**: draw.io, Excalidraw and Mermaid are bundled in the app, and the app has no network permission.
 - Runs **next to Folio**: separate app ID, settings and notes folder.
 
@@ -84,6 +87,7 @@ The toolbar floats over the editor:
 | `Ctrl+Enter` | Horizontal rule | `Ctrl+Shift+T` | Table |
 | `Ctrl+F` | Search notes | `Ctrl+S` | Save |
 | `Ctrl+Shift+G` | Notebook overview | `F9` | Show or hide the sidebar |
+| `Ctrl+R` | Switch between reading and editing | | |
 
 ### 3. Mermaid diagrams
 
@@ -135,6 +139,62 @@ When you save, the drawing goes to `assets/` and its link is placed where the cu
 
 The files are ordinary SVGs. They show up in any Markdown viewer (GitHub included), and the editable drawing is saved inside the SVG.
 
+### 7. Linked folders
+
+In the notebook menu (right-click the notebook), **Link Folder…** picks a folder on your computer, for example `~/projects/app-x/docs`. It shows up inside the notebook with a link icon, and a notebook can have as many linked folders as you want:
+
+- only `.md` and `.txt` files are shown; `.git`, `node_modules`, `build` and the like are left out;
+- nothing is copied: changes in the folder show up in the app on their own;
+- notes open **read-only**. The **Allow Editing** button unlocks that folder until you close the app;
+- when linking, you can give the folder a **nickname**, its name in the notebook. To change it later, use **Rename…** in the folder menu; the folder on disk keeps its own name;
+- **Unlink Folder…** (folder menu) removes the link and leaves the files where they are;
+- you can also link a folder that holds the notebook itself (the folder above it, for example): the notebook's part isn't listed twice.
+
+### 8. Formatted notes (reading mode)
+
+Notes open **formatted**, like on GitHub: tables with a grid, highlighted code, images, links, Mermaid diagrams and drawings.
+
+- **Ctrl+R** or the pencil in the header switch between reading and editing;
+- a **double-click** on a passage opens the editor at that line;
+- links to other notes (`[Guide](Guides/01%20-%20Jira.md)`) open the note in the app; web links go to the browser;
+- new or empty notes open in the editor;
+- to always open in the editor, turn off **Preferences → Open notes formatted**.
+
+In the **editor**, tables show as a grid too. Click it, or move the cursor into it, and the `|` text comes back for editing; the file never changes because of the grid.
+
+The page has no network access, and scripts written inside a note don't run.
+
+### 9. MCP server for agents
+
+Dev Notes comes with an [MCP](https://modelcontextprotocol.io) server (`devnotes-mcp`) for agents like Claude Code and Codex. It is part of the Flatpak and needs neither Node nor Python.
+
+```bash
+# Claude Code
+claude mcp add dev-notes -- flatpak run --command=devnotes-mcp io.github.ronaldomafra.DevNotes
+```
+
+```toml
+# Codex (~/.codex/config.toml)
+[mcp_servers.dev-notes]
+command = "flatpak"
+args = ["run", "--command=devnotes-mcp", "io.github.ronaldomafra.DevNotes"]
+```
+
+Things to ask the agent:
+
+- "See what's in `~/projects/app-x/docs` and link it to the *App X* notebook."
+- "Create the note *Backend/Login flow* with a draw.io diagram of the flow."
+- "Turn the Mermaid in the *Auth flow* note into a draw.io diagram."
+
+| Tools | What they do |
+|---|---|
+| `list_notebooks`, `list_notes`, `read_note`, `search_notes` | read and search |
+| `create_notebook`, `create_folder`, `create_note`, `update_note`, `add_mermaid`, `delete_note` | write (deleting goes to the app's trash) |
+| `scan_folder`, `read_file`, `link_folder`, `unlink_folder`, `rename_linked_folder` | look at a folder on your computer and link it to a notebook |
+| `create_diagram`, `convert_mermaid_block`, `read_diagram`, `update_diagram` | editable draw.io diagrams, in the same format as the app |
+
+**Permissions**: in Dev Notes' own storage the agent works without asking. To change an external notebook or a linked folder (your project folders), it asks first: in the agent's own chat when the agent supports it, otherwise in a Dev Notes window. The choices are *once*, *for this session* or *deny*. With `--read-only`, the server offers only the reading tools. `~/.var/app/io.github.ronaldomafra.DevNotes/cache/dev-notes/mcp.log` lists the agents that connected.
+
 ## Development
 
 | What | How |
@@ -142,6 +202,7 @@ The files are ordinary SVGs. They show up in any Markdown viewer (GitHub include
 | Build and install the Flatpak | `./build.flatpak.sh` |
 | Automated end-to-end test (drives the real app) | `tools/selftest.sh <output-dir>`: prints `PASS`/`FAIL` and saves screenshots. Close Dev Notes first. |
 | Regenerate the README screenshots | `tools/screenshots.sh`: uses sample notes in a temporary folder; your notes are not touched. |
+| Test the MCP server (`devnotes-mcp`) | `tools/mcp-test.sh`: talks to the server in a temporary folder and checks the answers. Needs a graphical session (draw.io runs off screen). |
 | Update the embedded draw.io | `tools/update-drawio.sh <version> <sha256>`: downloads `draw.war` and copies the trimmed app into `web/drawio` |
 | Rebuild the embedded Excalidraw | `tools/build-excalidraw.sh`: `npm ci` + Vite, output in `web/excalidraw/app` (needs Node.js; only when changing `web/excalidraw/src`) |
 
@@ -149,7 +210,10 @@ Code map:
 
 - `src/ui/edit_view/`: editor, preview panel and the note ↔ drawing flow.
 - `src/ui/diagram/`: the draw.io/Excalidraw editor window.
-- `src/mermaid/`: preview page and draw.io host page.
+- `src/mermaid/`: preview page, reading-mode page (`reader.html`, with `marked`) and draw.io host page.
+- `src/ui/widgets/markdown/`: the Markdown editor and the table grid (`table_grid.vala`).
+- `lib/linked_folders.vala`: linked folders.
+- `mcp/`: the MCP server (`devnotes-mcp`); plan and decisions in [docs/PLANO-MCP.md](docs/PLANO-MCP.md) (Portuguese).
 - `web/`: the embedded editors.
 
 Plans and decisions are in [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/PLANO-DIAGRAMAS.md](docs/PLANO-DIAGRAMAS.md), both in Portuguese.
@@ -163,7 +227,8 @@ Internal class names stay `Folio.*`, to make merging from upstream easier.
 - Embedded components:
   - [draw.io](https://github.com/jgraph/drawio): Apache-2.0, © JGraph Ltd;
   - [Excalidraw](https://github.com/excalidraw/excalidraw): MIT;
-  - [Mermaid](https://github.com/mermaid-js/mermaid): MIT.
+  - [Mermaid](https://github.com/mermaid-js/mermaid): MIT;
+  - [marked](https://github.com/markedjs/marked): MIT.
 - Details, versions and trademark notes: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Dev Notes is not affiliated with, or endorsed by, the Folio, draw.io/JGraph, Excalidraw or Mermaid projects.
+Dev Notes is not affiliated with, or endorsed by, the Folio, draw.io/JGraph, Excalidraw, Mermaid or marked projects.

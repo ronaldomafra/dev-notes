@@ -77,6 +77,8 @@
     <file preprocess="xml-stripblanks">graphics/scalable/actions/icon-travel-symbolic.svg</file>
     <file preprocess="xml-stripblanks">graphics/scalable/actions/icon-work-symbolic.svg</file>
     <file alias="mermaid/preview.html">mermaid/preview.html</file>
+    <file alias="mermaid/reader.html">mermaid/reader.html</file>
+    <file alias="mermaid/marked.min.js" compressed="true">mermaid/marked.min.js</file>
     <file alias="mermaid/drawio-host.html">mermaid/drawio-host.html</file>
     <file alias="mermaid/mermaid.min.js" compressed="true">mermaid/mermaid.min.js</file>
   </gresource>

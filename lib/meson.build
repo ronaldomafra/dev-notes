@@ -7,6 +7,7 @@ lib_sources = files(
   'provider.vala',
   'trash.vala',
   'notebook_icon_type.vala',
+  'linked_folders.vala',
 
   'notebook/notebook.vala',
   'notebook/local_notebook.vala',

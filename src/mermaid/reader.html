@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Notes may hold raw HTML: none of its scripts run (only ours, by nonce),
+     and nothing is fetched from the network. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'nonce-@NONCE@'; style-src 'unsafe-inline'; img-src file: data: blob:; font-src data:">
+<base id="base" href="file:///">
+<style>
+  :root { color-scheme: light dark; --accent: #3584e4; }
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body {
+    font-family: var(--font, system-ui, sans-serif);
+    font-size: var(--size, 15px);
+    line-height: 1.6;
+    padding: 64px 32px 96px;
+    word-wrap: break-word;
+  }
+  body.dark { color: #e3e3e3; --border: #4a4a4f; --soft: rgba(255,255,255,.06); --code: rgba(255,255,255,.09); --dim: #a8a8ad; }
+  body.light { color: #24292f; --border: #d0d7de; --soft: rgba(0,0,0,.035); --code: rgba(0,0,0,.06); --dim: #656d76; }
+  #doc { max-width: var(--width, 820px); margin: 0 auto; }
+  #doc > :first-child { margin-top: 0; }
+  h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.4em 0 .6em; font-weight: 700; }
+  h1 { font-size: 2em; }
+  h2 { font-size: 1.5em; padding-bottom: .25em; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 1.25em; }
+  h4 { font-size: 1em; }
+  p, ul, ol, table, pre, blockquote, .mermaid-block, details { margin: 0 0 1em; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre, kbd { font-family: var(--mono, monospace); font-size: .88em; }
+  :not(pre) > code { background: var(--code); padding: .15em .4em; border-radius: 5px; }
+  pre { background: var(--soft); border: 1px solid var(--border); padding: 12px 14px; border-radius: 8px; overflow-x: auto; line-height: 1.45; }
+  blockquote { margin-left: 0; padding: 0 1em; color: var(--dim); border-left: 4px solid var(--border); }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
+  table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
+  th, td { border: 1px solid var(--border); padding: 6px 13px; vertical-align: top; }
+  th { font-weight: 700; background: var(--soft); }
+  tr:nth-child(2n) td { background: var(--soft); }
+  img { max-width: 100%; }
+  img.drawing { display: block; margin: .5em auto; cursor: pointer; border-radius: 6px; }
+  ul.contains-task-list, li.task-list-item { list-style: none; }
+  li > input[type=checkbox] { margin: 0 .4em 0 -1.3em; vertical-align: middle; }
+  .mermaid-block { text-align: center; overflow-x: auto; }
+  .mermaid-block svg { max-width: 100%; height: auto; }
+  .mermaid-block .error { color: #e01b24; font-family: monospace; font-size: 12px; white-space: pre-wrap; text-align: left; }
+  #empty { opacity: .55; text-align: center; margin-top: 30vh; }
+  [data-line] { border-radius: 4px; }
+</style>
+</head>
+<body class="light">
+<div id="doc"></div>
+<script nonce="@NONCE@">
+"use strict";
+
+let theme = null;
+let seq = 0;
+
+function post(message) {
+  try { window.webkit.messageHandlers.devnotes.postMessage(message); } catch (e) {}
+}
+
+function setTheme(dark) {
+  document.body.className = dark ? "dark" : "light";
+  const t = dark ? "dark" : "light";
+  if (t === theme || typeof mermaid === "undefined") return;
+  theme = t;
+  const config = { startOnLoad: false, theme: dark ? "base" : "default", securityLevel: "strict",
+                   fontFamily: "system-ui, sans-serif" };
+  if (dark) {
+    config.themeVariables = {
+      darkMode: true, background: "#242424", mainBkg: "#2c4766", nodeBorder: "#78a3d4",
+      clusterBkg: "#2a2a35", primaryColor: "#2c4766", primaryTextColor: "#f2f2f2",
+      primaryBorderColor: "#78a3d4", secondaryColor: "#3d3a5c", tertiaryColor: "#2f4a3a",
+      lineColor: "#c8c8c8", textColor: "#e8e8e8", edgeLabelBackground: "#3a3a3a",
+    };
+  }
+  mermaid.initialize(config);
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// GitHub-style ids, so [links](#some-heading) work.
+function slugger() {
+  const seen = new Map();
+  return (text) => {
+    let s = text.toLowerCase().trim().replace(/<[^>]*>/g, "")
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+    const n = seen.get(s) || 0;
+    seen.set(s, n + 1);
+    return n ? `${s}-${n}` : s;
+  };
+}
+
+let slug = slugger();
+
+marked.use({
+  gfm: true,
+  renderer: {
+    code(token) {
+      const lang = (token.lang || "").trim();
+      // The code a drawing came from: kept in the note, not shown.
+      if (lang.startsWith("mermaid-original")) return "";
+      if (lang === "mermaid" || lang.startsWith("mermaid "))
+        return `<div class="mermaid-block" data-code="${escapeHtml(token.text)}"></div>`;
+      const cls = lang ? ` class="language-${escapeHtml(lang.split(/\s/)[0])}"` : "";
+      return `<pre><code${cls}>${escapeHtml(token.text)}</code></pre>\n`;
+    },
+    heading(token) {
+      const text = this.parser.parseInline(token.tokens);
+      return `<h${token.depth} id="${escapeHtml(slug(token.text))}">${text}</h${token.depth}>\n`;
+    },
+    image(token) {
+      const drawing = /\.(drawio|excalidraw)\.svg$/i.test(token.href || "");
+      const title = token.title ? ` title="${escapeHtml(token.title)}"` : "";
+      return `<img src="${escapeHtml(token.href || "")}" alt="${escapeHtml(token.text || "")}"${title}` +
+        (drawing ? ` class="drawing" data-drawing="${escapeHtml(token.href)}"` : "") + ">";
+    },
+  },
+});
+
+async function renderMermaid() {
+  if (typeof mermaid === "undefined") return;
+  for (const el of document.querySelectorAll(".mermaid-block")) {
+    try {
+      const { svg } = await mermaid.render(`reader-mermaid-${++seq}`, el.dataset.code);
+      el.innerHTML = svg;
+    } catch (e) {
+      el.innerHTML = `<pre class="error">${escapeHtml(String((e && e.message) || e))}</pre>`;
+    }
+  }
+}
+
+// data: { markdown, base, dark, empty, font?, size?, mono?, width?, scroll? }
+async function devnotesRender(data) {
+  setTheme(!!data.dark);
+  document.getElementById("base").href = data.base || "file:///";
+  const style = document.body.style;
+  if (data.font) style.setProperty("--font", data.font);
+  if (data.size) style.setProperty("--size", data.size);
+  if (data.mono) style.setProperty("--mono", data.mono);
+  if (data.width) style.setProperty("--width", data.width);
+  if (data.accent) document.documentElement.style.setProperty("--accent", data.accent);
+
+  const doc = document.getElementById("doc");
+  const md = data.markdown || "";
+  if (md.trim() === "") {
+    doc.innerHTML = `<p id="empty">${escapeHtml(data.empty || "")}</p>`;
+    post("rendered:0");
+    return;
+  }
+  slug = slugger();
+  const tokens = marked.lexer(md);
+  const parts = [];
+  let line = 0;
+  for (const token of tokens) {
+    // Each top-level block knows its first line: a double-click opens the
+    // editor there.
+    const one = [token];
+    one.links = tokens.links;
+    let html = "";
+    try {
+      html = marked.parser(one);
+    } catch (e) {
+      html = `<pre>${escapeHtml(token.raw || "")}</pre>`;
+    }
+    if (token.type !== "space" && html.trim() !== "") parts.push(`<div data-line="${line}">${html}</div>`);
+    line += (token.raw.match(/\n/g) || []).length;
+  }
+  doc.innerHTML = parts.join("\n");
+  if (data.scroll) window.scrollTo(0, data.scroll);
+  await renderMermaid();
+  post("rendered:" + doc.querySelectorAll("table").length);
+}
+
+document.addEventListener("click", (ev) => {
+  const img = ev.target.closest("img.drawing");
+  if (img) {
+    ev.preventDefault();
+    post("drawing:" + img.dataset.drawing);
+    return;
+  }
+  const a = ev.target.closest("a[href]");
+  if (!a) return;
+  ev.preventDefault();
+  const href = a.getAttribute("href");
+  if (href.startsWith("#")) {
+    const target = document.getElementById(decodeURIComponent(href.substring(1)));
+    if (target) target.scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  post("open:" + a.href);   // absolute: resolved against the note's folder
+});
+
+document.addEventListener("dblclick", (ev) => {
+  const block = ev.target.closest("[data-line]");
+  window.getSelection().removeAllRanges();
+  post("edit:" + (block ? block.dataset.line : "0"));
+});
+
+post("ready");
+</script>
+</body>
+</html>

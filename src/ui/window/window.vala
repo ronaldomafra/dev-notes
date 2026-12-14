@@ -63,6 +63,7 @@ public class Folio.Window : Adw.ApplicationWindow {
 	[GtkChild] unowned Gtk.Box text_view_no_notebook;
 	[GtkChild] unowned Gtk.Box overview_container;
 	[GtkChild] unowned Gtk.Button button_overview;
+	[GtkChild] unowned Gtk.ToggleButton button_edit_mode;
 
 	public NotebookOverview? overview = null;
 	private Settings overview_settings;
@@ -111,6 +112,7 @@ public class Folio.Window : Adw.ApplicationWindow {
 		{ "toggle-sidebar", toggle_sidebar_visibility_action },
 		{ "search-notes", toggle_search },
 		{ "save-note", save_current_note },
+		{ "toggle-reading", toggle_reading },
 		{ "toggle-fullscreen", toggle_fullscreen },
 		{ "zoom-in", zoom_in },
 		{ "zoom-out", zoom_out },
@@ -126,6 +128,9 @@ public class Folio.Window : Adw.ApplicationWindow {
 		window_model.set_notebook (null);
 
 		add_action_entries (ACTIONS, this);
+		edit_view.link_edit_requested.connect ((link) => request_link_edit (link));
+		edit_view.reading_changed.connect (update_edit_mode_button);
+		edit_view.open_link_requested.connect (open_link);
 
 		window_state = new Settings (@"$(Config.APP_ID).WindowState");
 		set_default_size (window_state.get_int ("width"), window_state.get_int ("height"));
@@ -427,6 +432,12 @@ public class Folio.Window : Adw.ApplicationWindow {
 			}
 
 			note_title.label = (note.is_markdown) ? note.name : note.file_name;
+			// Markdown notes open formatted; new or empty ones open for writing.
+			var settings = new Settings (Config.APP_ID);
+			var empty = window_model.current_buffer.get_char_count () == 0;
+			edit_view.reading = is_markdown && !opening_new_note && !empty && settings.get_boolean ("open-in-reading-mode");
+			opening_new_note = false;
+			update_edit_mode_button ();
 			if (is_markdown || is_text) {
 				set_text_view_state (TextViewState.TEXT_VIEW);
 			} else {
@@ -436,6 +447,8 @@ public class Folio.Window : Adw.ApplicationWindow {
 			// Autohide headerbar_edit_view when typing in desktop no sidebar mode
 			window_model.current_buffer.begin_user_action.connect (on_window_model_current_buffer_being_user_action);
 		} else {
+			edit_view.reading = false;
+			update_edit_mode_button ();
 			note_title.label = null;
 			set_text_view_state (window_model.state == WindowModel.State.TRASH ? TextViewState.EMPTY_TRASH : TextViewState.EMPTY_NOTEBOOK);
 			window_model.select_note_at (-1);
@@ -568,8 +581,204 @@ public class Folio.Window : Adw.ApplicationWindow {
 		}
 	}
 
+	/*
+	 * Reading mode (the note formatted) and editing.
+	 */
+
+	// Set while creating a note, so it opens for writing.
+	private bool opening_new_note = false;
+
+	public void toggle_reading () {
+		var note = window_model.note;
+		if (note == null || !note.is_markdown) return;
+		edit_view.reading = !edit_view.reading;
+	}
+
+	private void update_edit_mode_button () {
+		var note = window_model.note;
+		button_edit_mode.visible = note != null && note.is_markdown && window_model.state == WindowModel.State.NOTEBOOK;
+		button_edit_mode.active = !edit_view.reading;
+		button_edit_mode.tooltip_text = edit_view.reading ? _("Edit Note (Ctrl+R)") : _("Show Formatted (Ctrl+R)");
+	}
+
+	// A link clicked in reading mode: notes open here, web links in the browser.
+	private void open_link (string uri) {
+		if (uri.has_prefix ("file://")) {
+			var path = File.new_for_uri (uri.split ("#")[0].split ("?")[0]).get_path ();
+			if (path == null) return;
+			var nb = window_model.notebook;
+			if (nb != null) {
+				foreach (var n in nb.loaded_notes) {
+					if (n.path == path) {
+						window_model.select_note (n);
+						return;
+					}
+				}
+			}
+			if (GLib.FileUtils.test (path, FileTest.IS_DIR)) {
+				// A folder of the notebook: its README, if any.
+				foreach (var readme in new string[] { "README.md", "readme.md", "index.md" }) {
+					var p = Path.build_filename (path, readme);
+					if (nb != null) foreach (var n in nb.loaded_notes) {
+						if (n.path == p) {
+							window_model.select_note (n);
+							return;
+						}
+					}
+				}
+				open_folder (path);
+				return;
+			}
+			if (!GLib.FileUtils.test (path, FileTest.EXISTS)) {
+				toast (_("File not found: %s").printf (path));
+				return;
+			}
+		}
+		try {
+			AppInfo.launch_default_for_uri (uri, null);
+		} catch (Error e) {
+			toast (Strings.COULDNT_FIND_APP_TO_HANDLE_URIS);
+		}
+	}
+
 	private void update_editability () {
 		edit_view.is_editable = window_model.note != null && window_model.state == WindowModel.State.NOTEBOOK;
+		var link = window_model.note != null ? window_model.note.link : null;
+		edit_view.set_link (link);
+		// Formatting and inserting change the text: off while it's read-only.
+		var locked = edit_view.link_locked;
+		foreach (var entry in ACTIONS) {
+			var name = entry.name;
+			if (name.has_prefix ("format-") || name.has_prefix ("insert-")) {
+				var action = lookup_action (name) as SimpleAction;
+				if (action != null) action.set_enabled (!locked);
+			}
+		}
+	}
+
+	/*
+	 * Linked folders (a folder of the user's, shown inside a notebook without
+	 * copying). Read-only until the user allows editing, until the app closes.
+	 */
+
+	public delegate void LinkAction ();
+
+	// Runs `then` right away if `link` can be changed; otherwise asks first.
+	public void with_link_edit (LinkedFolder? link, owned LinkAction then) {
+		if (link == null || link.editable) {
+			then ();
+			return;
+		}
+		request_link_edit (link, (owned) then);
+	}
+
+	public void request_link_edit (LinkedFolder link, owned LinkAction? then = null) {
+		var dialog = new Adw.AlertDialog (_("Allow Editing?"),
+			_("“%s” is a linked folder: its files are in %s, outside Dev Notes.\n\nAllow Dev Notes to change them until the app closes?").printf (link.name, link.source));
+		dialog.add_response ("cancel", Strings.CANCEL);
+		dialog.add_response ("allow", _("Allow Editing"));
+		dialog.set_response_appearance ("allow", Adw.ResponseAppearance.SUGGESTED);
+		dialog.close_response = "cancel";
+		dialog.response.connect ((response) => {
+			if (response != "allow") return;
+			LinkedFolders.allow_edit (link.source);
+			update_editability ();
+			if (then != null) then ();
+		});
+		dialog.present (this);
+	}
+
+	public void request_link_folder (Notebook notebook) {
+		var lnb = notebook as LocalNotebook;
+		if (lnb == null) return;
+		var chooser = new Gtk.FileDialog () {
+			title = _("Link a Folder to “%s”").printf (notebook.name),
+			accept_label = _("Link"),
+		};
+		chooser.select_folder.begin (this, null, (obj, res) => {
+			try {
+				var folder = chooser.select_folder.end (res);
+				if (folder == null || folder.get_path () == null) return;
+				link_folder_from_ui (lnb, folder.get_path ());
+			} catch (Error e) {
+				if (e is Gtk.DialogError.DISMISSED || e is Gtk.DialogError.CANCELLED) return;
+				toast (e.message);
+			}
+		});
+	}
+
+	// After the folder was chosen: asks the name it gets in the notebook.
+	public void link_folder_from_ui (LocalNotebook lnb, string source) {
+		lnb.load ();
+		// The folder's own name, unless the user gives it a nickname.
+		var suggested = LinkedFolders.unique_name (lnb, Path.get_basename (source));
+		ask_name (_("Link Folder"), _("Name in “%s” (the folder itself keeps its name):\n%s").printf (lnb.name, source),
+				suggested, _("Link"), (name) => {
+			if (!check_folder_name (name)) return;
+			try {
+				var link = LinkedFolders.add (lnb, source, name.strip ());
+				if (window_model.notebook != lnb) window_model.select_notebook (lnb);
+				window_model.reload_current_notebook ();
+				toast (_("Linked “%s” (read-only until you allow editing)").printf (link.name));
+			} catch (Error e) {
+				toast (e.message);
+			}
+		});
+	}
+
+	public void request_unlink_folder (NoteFolder folder) {
+		var link = folder.link;
+		if (link == null) return;
+		var dialog = new Adw.AlertDialog (_("Unlink Folder?"),
+			_("“%s” stops showing in “%s”. Its files stay where they are: %s").printf (link.name, link.notebook, link.source));
+		dialog.add_response ("cancel", Strings.CANCEL);
+		dialog.add_response ("unlink", _("Unlink"));
+		dialog.set_response_appearance ("unlink", Adw.ResponseAppearance.DESTRUCTIVE);
+		dialog.close_response = "cancel";
+		dialog.response.connect ((response) => {
+			if (response != "unlink") return;
+			try {
+				if (window_model.note != null && window_model.note.link == link) window_model.update_note (null, this);
+				LinkedFolders.remove (link.notebook, link.name);
+				if (window_model.current_folder == link.name || window_model.current_folder.has_prefix (link.name + "/"))
+					window_model.current_folder = "";
+				window_model.reload_current_notebook ();
+			} catch (Error e) {
+				toast (e.message);
+			}
+		});
+		dialog.present (this);
+	}
+
+	// Renames only the link (its name in the notebook), never the folder.
+	public void request_rename_link (NoteFolder folder) {
+		var link = folder.link;
+		var lnb = folder.notebook as LocalNotebook;
+		if (link == null || lnb == null) return;
+		ask_name (_("Rename Linked Folder"), _("Only the name in the notebook changes. The folder stays as it is:\n%s").printf (link.source),
+				link.name, Strings.RENAME, (name) => {
+			if (!check_folder_name (name)) return;
+			try {
+				var old_name = link.name;
+				// The open note's path changes with the name: close it first.
+				if (window_model.note != null && window_model.note.link == link) {
+					save_current_note ();
+					window_model.update_note (null, this);
+				}
+				var renamed = LinkedFolders.rename (lnb, old_name, name);
+				var cf = window_model.current_folder;
+				if (cf == old_name || cf.has_prefix (old_name + "/"))
+					window_model.current_folder = renamed.name + cf.substring (old_name.length);
+				window_model.reload_current_notebook ();
+			} catch (ProviderError e) {
+				toast (e.message);
+			}
+		});
+	}
+
+	private LinkedFolder? link_of_folder (string folder) {
+		var lnb = window_model.notebook as LocalNotebook;
+		return lnb != null ? lnb.link_for (folder) : null;
 	}
 
 	private bool is_sidebar_hidden() {
@@ -707,6 +916,10 @@ public class Folio.Window : Adw.ApplicationWindow {
 	}
 
 	public void request_move_note (Note note) {
+		if (note.link != null) {
+			toast (_("Notes in a linked folder stay in their folder"));
+			return;
+		}
 		current_note = note;
 		var popup = new NotebookSelectionPopup (
 			window_model.notebook_provider,
@@ -801,9 +1014,16 @@ public class Folio.Window : Adw.ApplicationWindow {
 			toast (Strings.NOTE_NAME_SHOULDNT_BE_BLANK);
 			return;
 		}
+		var link = link_of_folder (window_model.current_folder);
+		if (link != null && !link.editable) {
+			request_link_edit (link, () => try_create_note (name));
+			return;
+		}
 		try {
+			opening_new_note = true;
 			window_model.create_note (name);
 		} catch (ProviderError e) {
+			opening_new_note = false;
 			if (e is ProviderError.ALREADY_EXISTS)
 				toast (Strings.NOTE_X_ALREADY_EXISTS.printf (name));
 			else if (e is ProviderError.COULDNT_CREATE_FILE)
@@ -814,6 +1034,10 @@ public class Folio.Window : Adw.ApplicationWindow {
 	}
 
 	public bool try_rename_note (Note note, string file_name) {
+		if (note.link != null && !note.link.editable) {
+			request_link_edit (note.link, () => try_rename_note (note, file_name));
+			return false;
+		}
 		var dot_i = file_name.last_index_of_char ('.');
 		var extension = (dot_i == -1) ? "md" : file_name.substring (dot_i + 1);
 		var name = (dot_i == -1) ? file_name : file_name.substring (0, dot_i);
@@ -854,6 +1078,10 @@ public class Folio.Window : Adw.ApplicationWindow {
 	}
 
 	public void try_delete_note (Note note, bool is_trash = false) {
+		if (!is_trash && note.link != null && !note.link.editable) {
+			request_link_edit (note.link, () => try_delete_note (note, is_trash));
+			return;
+		}
 		try {
 			var pos = window_model.find_position (note);
 			window_model.update_note (null, this);
@@ -1007,6 +1235,11 @@ public class Folio.Window : Adw.ApplicationWindow {
 
 	public bool create_folder_from_ui (string parent, string name) {
 		if (!check_folder_name (name)) return false;
+		var link = link_of_folder (parent);
+		if (link != null && !link.editable) {
+			request_link_edit (link, () => create_folder_from_ui (parent, name));
+			return false;
+		}
 		try {
 			window_model.create_folder (parent, name);
 			return true;
@@ -1020,6 +1253,10 @@ public class Folio.Window : Adw.ApplicationWindow {
 	}
 
 	public void request_rename_folder (NoteFolder folder) {
+		if (folder.is_link_root) {
+			request_rename_link (folder);
+			return;
+		}
 		ask_name (_("Rename Folder"), null, folder.name, Strings.RENAME, (name) => {
 			if (!check_folder_name (name)) return;
 			try {
@@ -1096,6 +1333,14 @@ public class Folio.Window : Adw.ApplicationWindow {
 	public void try_move_note_to_folder (Note note, string folder) {
 		if (note.folder == folder) return;
 		if (!(note.notebook is LocalNotebook)) return;
+		if (note.link != link_of_folder (folder)) {
+			toast (_("Notes can't be moved into or out of a linked folder"));
+			return;
+		}
+		if (note.link != null && !note.link.editable) {
+			request_link_edit (note.link, () => try_move_note_to_folder (note, folder));
+			return;
+		}
 		try {
 			if (window_model.note == note) save_current_note ();
 			window_model.move_note_to_folder (note, folder);

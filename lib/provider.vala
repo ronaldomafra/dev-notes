@@ -144,9 +144,11 @@ public class Folio.Provider : Object, ListModel {
 			info.custom_path = normalize_path (info.custom_path ?? notebook.path);
 			ensure_external_folder (info.custom_path);
 			var path_changed = info.custom_path != notebook.path;
+			var old_name = notebook.name;
 			((LocalNotebook) notebook).change (this, info);
 			if (path_changed) notebook.unload ();
 			save_external_notebooks ();
+			if (old_name != info.name) LinkedFolders.notebook_renamed (old_name, info.name);
 			int j = _notebooks.index_of (notebook);
 			items_changed (j, 1, 1);
 			return;
@@ -172,7 +174,9 @@ public class Folio.Provider : Object, ListModel {
 			}
 		}
 		write_notebook_info (path, info);
+		var previous_name = notebook.name;
 		((LocalNotebook) notebook).change (this, info);
+		if (previous_name != info.name) LinkedFolders.notebook_renamed (previous_name, info.name);
 		int i = _notebooks.index_of (notebook);
 		items_changed (i, 1, 1);
 	}
@@ -183,6 +187,7 @@ public class Folio.Provider : Object, ListModel {
 			int j = _notebooks.index_of (notebook);
 			_notebooks.remove_at (j);
 			save_external_notebooks ();
+			LinkedFolders.notebook_removed (notebook.name);
 			items_changed (j, 1, 0);
 			return;
 		}
@@ -245,6 +250,7 @@ public class Folio.Provider : Object, ListModel {
 			message (e.message);
 			throw new ProviderError.COULDNT_DELETE (@"Couldn't delete notebook at $path");
 		}
+		LinkedFolders.notebook_removed (notebook.name);
 		int i = _notebooks.index_of (notebook);
 		_notebooks.remove_at (i);
 		items_changed (i, 1, 0);

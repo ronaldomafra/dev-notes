@@ -311,6 +311,14 @@ template $FolioWindow: Adw.ApplicationWindow {
                 }
 
                 [end]
+                ToggleButton button_edit_mode {
+                  icon-name: "document-edit-symbolic";
+                  tooltip-text: _("Edit Note (Ctrl+R)");
+                  action-name: "win.toggle-reading";
+                  visible: false;
+                }
+
+                [end]
                 Button button_open_in_notebook {
                   icon-name: "document-edit-symbolic";
                   tooltip-text: _("Open in Notebook");

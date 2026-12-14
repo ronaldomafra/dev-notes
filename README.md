@@ -20,6 +20,7 @@ As notas continuam sendo arquivos `.md` comuns, e os desenhos, arquivos `.svg` a
   - largura do texto e margens ajustadas na própria barra.
 - **Pastas** dentro dos notebooks, em árvore. As notas podem ser arrastadas entre pastas.
 - **Visão geral do notebook**: cartões de pastas e notas que você organiza livremente, com prévia ao passar o mouse.
+- **Notas formatadas**: a nota abre como página (tabelas, links entre notas, imagens, diagramas); **Ctrl+R** ou o lápis do cabeçalho alternam para editar, e um duplo clique edita naquele trecho. No editor, as tabelas aparecem como grade até o cursor entrar nelas.
 - **Mermaid**: blocos ` ```mermaid ` são desenhados ao vivo num painel lateral enquanto você digita, e cada diagrama pode ser exportado em SVG.
 - **Editor draw.io (embutido)**:
   - transforme um diagrama Mermaid em diagrama draw.io, ou comece um novo;
@@ -30,6 +31,8 @@ As notas continuam sendo arquivos `.md` comuns, e os desenhos, arquivos `.svg` a
   - ele aparece no painel de prévia da nota, e um clique em **Edit** abre de novo;
   - o arquivo é um SVG normal que guarda o desenho editável.
 - **Notebooks em qualquer pasta**: aponte um notebook para uma pasta que já existe. Mudanças feitas por outros programas aparecem sozinhas.
+- **Pastas vinculadas**: mostre a pasta de documentação de um projeto dentro de um notebook, ao vivo e sem cópia. Ela fica somente leitura até você permitir a edição.
+- **Servidor MCP para agentes** (Claude Code, Codex…): o agente lê, busca e cria notas, vincula pastas de projeto e gera diagramas draw.io. Antes de mexer em pastas de projeto, ele pede sua permissão.
 - **Funciona offline**: draw.io, Excalidraw e Mermaid vêm dentro do app, e o app não tem permissão de rede.
 - Roda **ao lado do Folio**: ID, configurações e pasta de notas separados.
 
@@ -86,6 +89,7 @@ A barra de ferramentas flutua sobre o editor:
 | `Ctrl+Enter` | Linha horizontal | `Ctrl+Shift+T` | Tabela |
 | `Ctrl+F` | Buscar notas | `Ctrl+S` | Salvar |
 | `Ctrl+Shift+G` | Visão geral do notebook | `F9` | Mostrar ou ocultar a barra lateral |
+| `Ctrl+R` | Alternar entre ler e editar | | |
 
 ### 3. Diagramas Mermaid
 
@@ -137,6 +141,62 @@ Ao salvar, o desenho vai para `assets/` e o link entra onde o cursor estava. O m
 
 Os arquivos são SVGs comuns. Aparecem em qualquer visualizador de Markdown (o GitHub também), e o desenho editável fica salvo dentro do SVG.
 
+### 7. Pastas vinculadas
+
+No menu do notebook (clique com o botão direito no notebook), **Link Folder…** escolhe uma pasta do seu computador, por exemplo `~/projetos/app-x/docs`. Ela aparece dentro do notebook com um ícone de vínculo, e um notebook pode ter quantas pastas vinculadas você quiser:
+
+- só entram arquivos `.md` e `.txt`; `.git`, `node_modules`, `build` e afins ficam de fora;
+- nada é copiado: o que mudar na pasta aparece sozinho no app;
+- as notas abrem **somente leitura**. O botão **Allow Editing** libera aquela pasta até você fechar o app;
+- ao vincular, você pode dar um **apelido** à pasta, o nome dela no notebook. Para trocar depois, use **Rename…** no menu da pasta; a pasta no disco continua com o nome dela;
+- **Unlink Folder…** (menu da pasta) tira o vínculo e deixa os arquivos onde estão;
+- pode vincular também uma pasta que contém o próprio notebook (por exemplo a pasta acima dele): a parte do notebook não aparece duplicada.
+
+### 8. Notas formatadas (modo leitura)
+
+As notas abrem **formatadas**, como no GitHub: tabelas com grade, código destacado, imagens, links, diagramas Mermaid e desenhos.
+
+- **Ctrl+R** ou o lápis no cabeçalho alternam entre ler e editar;
+- um **duplo clique** num trecho abre o editor naquela linha;
+- links para outras notas (`[Guia](Guias/01%20-%20Jira.md)`) abrem a nota no app; links para a web vão para o navegador;
+- notas novas ou vazias abrem direto no editor;
+- para abrir sempre editando, desligue **Preferences → Open notes formatted**.
+
+No **editor**, as tabelas também aparecem como grade. Clique nela, ou leve o cursor para dentro, e o texto com `|` volta para você editar; o arquivo nunca muda por causa da grade.
+
+A página não acessa a rede, e scripts escritos dentro de uma nota não rodam.
+
+### 9. Servidor MCP para agentes
+
+O Dev Notes traz um servidor [MCP](https://modelcontextprotocol.io) (`devnotes-mcp`) para agentes como Claude Code e Codex. Ele já vem no Flatpak e não precisa de Node nem Python.
+
+```bash
+# Claude Code
+claude mcp add dev-notes -- flatpak run --command=devnotes-mcp io.github.ronaldomafra.DevNotes
+```
+
+```toml
+# Codex (~/.codex/config.toml)
+[mcp_servers.dev-notes]
+command = "flatpak"
+args = ["run", "--command=devnotes-mcp", "io.github.ronaldomafra.DevNotes"]
+```
+
+Exemplos de pedidos ao agente:
+
+- "Veja o que tem em `~/projetos/app-x/docs` e vincule ao notebook *App X*."
+- "Crie a nota *Backend/Fluxo de login* com um diagrama draw.io do fluxo."
+- "Transforme o Mermaid da nota *Auth flow* em diagrama draw.io."
+
+| Ferramentas | O que fazem |
+|---|---|
+| `list_notebooks`, `list_notes`, `read_note`, `search_notes` | ler e buscar |
+| `create_notebook`, `create_folder`, `create_note`, `update_note`, `add_mermaid`, `delete_note` | escrever (apagar vai para a lixeira do app) |
+| `scan_folder`, `read_file`, `link_folder`, `unlink_folder`, `rename_linked_folder` | ver uma pasta do computador e vinculá-la a um notebook |
+| `create_diagram`, `convert_mermaid_block`, `read_diagram`, `update_diagram` | diagramas draw.io editáveis, no mesmo formato do app |
+
+**Permissões**: no armazenamento do próprio Dev Notes, o agente trabalha sem perguntar. Para alterar um notebook externo ou uma pasta vinculada, ou seja, suas pastas de projeto, ele pede permissão: no próprio chat do agente, quando ele suporta isso, ou numa janela do Dev Notes. As opções são *uma vez*, *nesta sessão* ou *negar*. Com `--read-only`, o servidor só oferece as ferramentas de leitura. A pasta `~/.var/app/io.github.ronaldomafra.DevNotes/cache/dev-notes/mcp.log` registra os agentes que se conectaram.
+
 ## Desenvolvimento
 
 | O quê | Como |
@@ -144,6 +204,7 @@ Os arquivos são SVGs comuns. Aparecem em qualquer visualizador de Markdown (o G
 | Compilar e instalar o Flatpak | `./build.flatpak.sh` |
 | Teste automático de ponta a ponta (usa o app de verdade) | `tools/selftest.sh <pasta-de-saída>`: mostra `PASS`/`FAIL` e salva capturas. Feche o Dev Notes antes. |
 | Gerar de novo as capturas do README | `tools/screenshots.sh`: usa notas de exemplo numa pasta temporária; suas notas não são tocadas. |
+| Testar o servidor MCP (`devnotes-mcp`) | `tools/mcp-test.sh`: conversa com o servidor numa pasta temporária e confere as respostas. Precisa de sessão gráfica (o draw.io roda fora da tela). |
 | Atualizar o draw.io embutido | `tools/update-drawio.sh <versão> <sha256>`: baixa o `draw.war` e copia a versão enxuta para `web/drawio` |
 | Recompilar o Excalidraw embutido | `tools/build-excalidraw.sh`: `npm ci` + Vite, saída em `web/excalidraw/app` (precisa de Node.js; só ao mudar `web/excalidraw/src`) |
 
@@ -151,7 +212,10 @@ Mapa do código:
 
 - `src/ui/edit_view/`: editor, painel de prévia e o fluxo nota ↔ desenho.
 - `src/ui/diagram/`: a janela do editor draw.io/Excalidraw.
-- `src/mermaid/`: página de prévia e página que hospeda o draw.io.
+- `src/mermaid/`: página de prévia, página do modo leitura (`reader.html`, com o `marked`) e página que hospeda o draw.io.
+- `src/ui/widgets/markdown/`: o editor de Markdown e a grade de tabelas (`table_grid.vala`).
+- `lib/linked_folders.vala`: pastas vinculadas.
+- `mcp/`: o servidor MCP (`devnotes-mcp`); plano e decisões em [docs/PLANO-MCP.md](docs/PLANO-MCP.md).
 - `web/`: os editores embutidos.
 
 Planos e decisões estão em [docs/BACKLOG.md](docs/BACKLOG.md) e [docs/PLANO-DIAGRAMAS.md](docs/PLANO-DIAGRAMAS.md).
@@ -165,7 +229,8 @@ Os nomes internos de classe continuam `Folio.*`, para facilitar trazer mudanças
 - Componentes embutidos:
   - [draw.io](https://github.com/jgraph/drawio): Apache-2.0, © JGraph Ltd;
   - [Excalidraw](https://github.com/excalidraw/excalidraw): MIT;
-  - [Mermaid](https://github.com/mermaid-js/mermaid): MIT.
+  - [Mermaid](https://github.com/mermaid-js/mermaid): MIT;
+  - [marked](https://github.com/markedjs/marked): MIT.
 - Detalhes, versões e avisos de marca: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-O Dev Notes não é afiliado nem endossado pelos projetos Folio, draw.io/JGraph, Excalidraw ou Mermaid.
+O Dev Notes não é afiliado nem endossado pelos projetos Folio, draw.io/JGraph, Excalidraw, Mermaid ou marked.

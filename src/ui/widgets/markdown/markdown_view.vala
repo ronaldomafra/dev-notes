@@ -3,6 +3,16 @@ public class GtkMarkdown.View : GtkSource.View {
 
 	public bool text_mode { get; set; default = false; }
 
+	public TableGrids? tables { get; private set; default = null; }
+
+	public override void size_allocate (int width, int height, int baseline) {
+		base.size_allocate (width, height, baseline);
+		if (tables != null) {
+			tables.on_resized (width);
+			tables.schedule_place ();
+		}
+	}
+
 	public bool dark { get; set; default = false; }
 	public Gdk.RGBA theme_color { get; set; }
 	public string font_monospace { get; set; default = "Monospace 10"; }
@@ -92,6 +102,13 @@ public class GtkMarkdown.View : GtkSource.View {
 			Gtk.TextIter buffer_start_iter;
 			buffer.get_start_iter (out buffer_start_iter);
 			prev_cursor = buffer.create_mark ("prev-cursor", buffer_start_iter, true);
+
+			// Tables as grids (their text stays as it is).
+			if (tables == null) {
+				tables = new TableGrids (this);
+				notify["text-mode"].connect (() => tables.schedule ());
+			}
+			tables.attach (buffer);
 
 			buffer.changed.connect (restyle_text_partial);
 			buffer.paste_done.connect (restyle_text_all_after_paste);
@@ -624,7 +641,9 @@ public class GtkMarkdown.View : GtkSource.View {
 			text_tag_horizontal_rule.foreground_rgba = marking_color;
 
 			text_tag_table = get_or_create_tag ("markdown-table");
-			text_tag_table.justification = Gtk.Justification.CENTER;
+			// Left, like the rest of the text: centered rows of different
+			// lengths don't line up.
+			text_tag_table.justification = Gtk.Justification.LEFT;
 			text_tag_table.font = font_monospace;
 
 			text_tag_list = get_or_create_tag ("markdown-list");

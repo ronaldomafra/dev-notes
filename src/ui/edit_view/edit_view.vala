@@ -29,12 +29,23 @@ public class Folio.EditView : Gtk.Box {
 	public Gtk.TextBuffer buffer {
 		get { return markdown_view.buffer; }
 		set {
+			if (markdown_view.buffer != null) markdown_view.buffer.changed.disconnect (on_buffer_changed_for_reader);
 			markdown_view.buffer = value;
+			// A note reloaded from disk while being read is drawn again.
+			if (value != null) value.changed.connect (on_buffer_changed_for_reader);
+			// Another note while reading: draw it (the mode itself didn't change).
+			if (reading) render_reader ();
 			Gtk.TextIter start;
 			markdown_view.buffer.get_start_iter (out start);
 			markdown_view.buffer.place_cursor (start);
 		}
 	}
+
+	private void on_buffer_changed_for_reader () {
+		if (reading) render_reader ();
+	}
+
+	public GtkMarkdown.View markdown { get { return markdown_view; } }
 
 	public Toolbar toolbar;
 	[GtkChild] unowned GtkMarkdown.View markdown_view;
@@ -166,6 +177,51 @@ public class Folio.EditView : Gtk.Box {
 	private void on_is_editable_changed () {
 		update_toolbar_visibility ();
 		markdown_view.sensitive = is_editable;
+	}
+
+	/*
+	 * Linked folders: their notes are read-only until the user allows editing.
+	 */
+
+	public signal void link_edit_requested (LinkedFolder link);
+
+	private Adw.Banner? link_banner = null;
+	private LinkedFolder? shown_link = null;
+
+	// True while the open note is in a linked folder the user hasn't allowed
+	// to edit: no typing, no toolbar, no new drawings.
+	public bool link_locked {
+		get { return shown_link != null && !shown_link.editable; }
+	}
+
+	public void set_link (LinkedFolder? link) {
+		shown_link = link;
+		if (link_banner == null) {
+			// Below the header bar, which floats over the top of the editor.
+			link_banner = new Adw.Banner ("") { button_label = _("Allow Editing"), margin_top = HEADER_HEIGHT };
+			link_banner.button_clicked.connect (() => {
+				if (shown_link != null) link_edit_requested (shown_link);
+			});
+			insert_child_after (link_banner, null);
+		}
+		var locked = link_locked;
+		if (link != null) {
+			link_banner.title = locked
+				? _("Linked folder “%s” — read-only. The file is in %s").printf (link.name, link.source)
+				: _("Linked folder “%s” — editing allowed until Dev Notes closes").printf (link.name);
+			link_banner.button_label = locked ? _("Allow Editing") : null;
+		}
+		// Hidden (no space, no margin) for ordinary notes.
+		link_banner.visible = link != null;
+		link_banner.revealed = link != null;
+		markdown_view.editable = !locked;
+		update_toolbar_visibility ();
+	}
+
+	private bool refuse_if_link_locked () {
+		if (!link_locked) return false;
+		toast (_("This note is in a linked folder: allow editing first"));
+		return true;
 	}
 
 	private bool on_scroll_controller_change (double dx, double dy) {
@@ -341,6 +397,155 @@ public class Folio.EditView : Gtk.Box {
 		markdown_view.dark = dark;
 		preview_dark = dark;
 		schedule_preview_update (0);
+		if (reading) render_reader ();
+	}
+
+	/*
+	 * Reading mode: the note drawn as a page (tables, links, images, Mermaid,
+	 * drawings) by marked.js in a WebView. Double-click edits at that spot.
+	 */
+
+	public signal void reading_changed ();
+	public signal void open_link_requested (string uri);
+	// Self-test: tables drawn in the last rendering.
+	public signal void reader_rendered (int tables);
+
+	private WebKit.WebView? reader_web = null;
+	private bool reader_ready = false;
+	private string reader_font = "";
+	private string reader_size = "";
+	private uint reader_source = 0;
+	private bool _reading = false;
+
+	public bool reading {
+		get { return _reading; }
+		set {
+			if (_reading == value) return;
+			_reading = value;
+			if (value) ensure_reader ();
+			if (reader_web != null) reader_web.visible = value;
+			scrolled_window.visible = !value;
+			update_toolbar_visibility ();
+			schedule_preview_update (0);
+			if (value) render_reader ();
+			else markdown_view.grab_focus ();
+			reading_changed ();
+		}
+	}
+
+	private void ensure_reader () {
+		if (reader_web != null) return;
+		reader_web = new WebKit.WebView ();
+		reader_web.hexpand = true;
+		reader_web.vexpand = true;
+		reader_web.visible = false;
+		if (Environment.get_variable ("DEVNOTES_SELFTEST") != null)
+			reader_web.get_settings ().enable_write_console_messages_to_stdout = true;
+		var transparent = Gdk.RGBA ();
+		transparent.parse ("rgba(0,0,0,0)");
+		reader_web.set_background_color (transparent);
+		reader_web.get_settings ().enable_back_forward_navigation_gestures = false;
+		notify["scale"].connect (() => { if (reading) render_reader (); });
+		// The page asks the app to follow links; WebKit never navigates.
+		reader_web.decide_policy.connect ((decision, type) => {
+			if (type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION) {
+				decision.ignore ();
+				return true;
+			}
+			if (type == WebKit.PolicyDecisionType.NAVIGATION_ACTION) {
+				var nav = ((WebKit.NavigationPolicyDecision) decision).navigation_action;
+				if (nav.get_navigation_type () != WebKit.NavigationType.OTHER) {
+					decision.ignore ();
+					return true;
+				}
+			}
+			return false;
+		});
+
+		var manager = reader_web.get_user_content_manager ();
+		manager.register_script_message_handler ("devnotes", null);
+		manager.script_message_received["devnotes"].connect (on_reader_message);
+		var base_path = "/io/github/ronaldomafra/DevNotes/mermaid/";
+		try {
+			foreach (var js in new string[] { "marked.min.js", "mermaid.min.js" }) {
+				var data = resources_lookup_data (base_path + js, ResourceLookupFlags.NONE);
+				manager.add_script (new WebKit.UserScript ((string) data.get_data (),
+					WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.START, null, null));
+			}
+			var page = (string) resources_lookup_data (base_path + "reader.html", ResourceLookupFlags.NONE).get_data ();
+			// Only our script runs in the page (see its Content-Security-Policy).
+			page = page.replace ("@NONCE@", Uuid.string_random ().replace ("-", ""));
+			overlay.add_overlay (reader_web);
+			// file:/// base: images and drawings next to the note load from disk.
+			reader_web.load_html (page, "file:///");
+		} catch (Error e) {
+			warning ("Reading mode unavailable: %s", e.message);
+		}
+	}
+
+	private void on_reader_message (JSC.Value value) {
+		var msg = value.to_string ();
+		if (msg == "ready") {
+			reader_ready = true;
+			render_reader ();
+			return;
+		}
+		var colon = msg.index_of_char (':');
+		if (colon < 0) return;
+		var kind = msg.substring (0, colon);
+		var arg = msg.substring (colon + 1);
+		switch (kind) {
+			case "rendered":
+				reader_rendered (int.parse (arg));
+				break;
+			case "edit":
+				reading = false;
+				Gtk.TextIter at;
+				markdown_view.buffer.get_iter_at_line (out at, int.parse (arg));
+				markdown_view.buffer.place_cursor (at);
+				Idle.add (() => {
+					markdown_view.scroll_to_mark (markdown_view.buffer.get_insert (), 0.1, true, 0, 0.2);
+					return Source.REMOVE;
+				});
+				break;
+			case "drawing":
+				edit_drawing (arg);
+				break;
+			case "open":
+				open_link_requested (arg);
+				break;
+		}
+	}
+
+	// Coalesces changes (typing elsewhere, reloads from disk) into one render.
+	public void render_reader () {
+		if (reader_source != 0) Source.remove (reader_source);
+		reader_source = Timeout.add (60, () => {
+			reader_source = 0;
+			do_render_reader ();
+			return Source.REMOVE;
+		});
+	}
+
+	private void do_render_reader () {
+		if (!reading || reader_web == null || !reader_ready) return;
+		var dir = current_note_directory ();
+		var o = new Json.Object ();
+		// With hidden text (tables shown as grids hide their lines).
+		Gtk.TextIter a, b;
+		markdown_view.buffer.get_bounds (out a, out b);
+		o.set_string_member ("markdown", markdown_view.buffer.get_text (a, b, true));
+		o.set_string_member ("base", dir != null ? File.new_for_path (dir).get_uri () + "/" : "file:///");
+		o.set_boolean_member ("dark", preview_dark);
+		o.set_string_member ("empty", _("Empty note. Double-click to write."));
+		if (reader_font != "") o.set_string_member ("font", @"'$reader_font', system-ui, sans-serif");
+		if (reader_size != "") o.set_string_member ("size", "calc(%s * %.2f)".printf (reader_size, scale / 100.0));
+		var w = settings.get_int ("note-max-width");
+		o.set_string_member ("width", w > 0 ? @"$(w)px" : "none");
+		var node = new Json.Node (Json.NodeType.OBJECT);
+		node.set_object (o);
+		reader_web.evaluate_javascript.begin ("devnotesRender(%s);true".printf (Json.to_string (node, false)),
+			-1, null, null, null);
 	}
 
 	public void set_line_numbers () {
@@ -901,7 +1106,8 @@ public class Folio.EditView : Gtk.Box {
 
 	private void update_preview () {
 		var codes = scan_mermaid_blocks ();
-		var show = settings.get_boolean ("mermaid-preview") && !is_text_mode && codes.length > 0;
+		// Reading mode draws the diagrams in the page itself.
+		var show = settings.get_boolean ("mermaid-preview") && !is_text_mode && !reading && codes.length > 0;
 		preview_box.visible = show;
 		if (!show) return;
 
@@ -1061,6 +1267,7 @@ public class Folio.EditView : Gtk.Box {
 
 	// "Edit" on a preview item: converts a Mermaid block or opens a drawing.
 	public DiagramEditorWindow? edit_diagram (int index) {
+		if (refuse_if_link_locked ()) return null;
 		var codes = scan_mermaid_blocks ();
 		if (index < 0 || index >= codes.length) return null;
 		if (item_images[index] != "") return edit_drawing (item_images[index]);
@@ -1087,6 +1294,7 @@ public class Folio.EditView : Gtk.Box {
 
 	// Opens a drawing linked from the note.
 	public DiagramEditorWindow? edit_drawing (string link) {
+		if (refuse_if_link_locked ()) return null;
 		var file = drawing_file (link);
 		if (file == null || !file.query_exists ()) {
 			toast (_("File not found: %s").printf (link));
@@ -1107,6 +1315,7 @@ public class Folio.EditView : Gtk.Box {
 
 	// Toolbar: new draw.io diagram / drawing, linked at the cursor once saved.
 	public DiagramEditorWindow? new_drawing_in_note (DiagramKind kind) {
+		if (refuse_if_link_locked ()) return null;
 		var dir = current_note_directory ();
 		if (dir == null) {
 			toast (_("Open a note first"));
@@ -1437,6 +1646,9 @@ public class Folio.EditView : Gtk.Box {
 		}
 		if (font_size < 4) { font_size = 10; }
 		if (line_spacing == "") { line_spacing = "1.0"; }
+		reader_font = font_family;
+		reader_size = @"$font_size$font_units";
+		if (reading) render_reader ();
 		note_font_provider.load_from_string (@"textview{font-family:'$font_family';font-weight:$font_weight;font-size:$font_size$font_units; line-height: $line_spacing;}");
 		markdown_view.get_style_context ().add_provider (note_font_provider, -1);
 	}
@@ -1447,7 +1659,7 @@ public class Folio.EditView : Gtk.Box {
 	}
 
 	private void update_toolbar_visibility () {
-		toolbar.visible = is_editable && toolbar_enabled && !markdown_view.text_mode;
+		toolbar.visible = is_editable && toolbar_enabled && !markdown_view.text_mode && !link_locked && !reading;
 		resize_toolbar ();
 	}
 

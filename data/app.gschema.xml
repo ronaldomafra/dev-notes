@@ -149,6 +149,11 @@
       <summary>Diagram editor appearance</summary>
       <description>simple: whiteboard toolbar (pencil, text, notes); kennedy: classic; sketch: hand-drawn</description>
     </key>
+    <key name="open-in-reading-mode" type="b">
+      <default>true</default>
+      <summary>Open notes formatted</summary>
+      <description>Open Markdown notes in reading mode (tables, links, diagrams); new and empty notes open for editing</description>
+    </key>
     <key name="mermaid-preview" type="b">
       <default>true</default>
       <summary>Mermaid preview</summary>

@@ -69,6 +69,7 @@ public class Folio.WindowModel : Object {
 
 		all_notes = new SimpleNoteContainer (Strings.ALL_NOTES, notebook_provider.get_all_notes);
 		update_notebooks ();
+		watch_linked_folders ();
 
 		{
 			var settings = new Settings (@"$(Config.APP_ID).WindowState");
@@ -113,6 +114,12 @@ public class Folio.WindowModel : Object {
 	public void save_note ( Window? window = null) {
 		if (window != null) {
 			this.window = window;
+		}
+
+		// A note of a linked folder is only written once the user allowed it.
+		if (note != null && note.link != null && !note.link.editable) {
+			is_unsaved = false;
+			return;
 		}
 
 		if (note != null && is_unsaved) {
@@ -438,13 +445,31 @@ public class Folio.WindowModel : Object {
 	 * renamed by other programs show up.
 	 */
 
+	// Folders linked or unlinked elsewhere (e.g. by an agent through the MCP
+	// server) show up without reopening the notebook.
+	private FileMonitor? links_monitor = null;
+
+	private void watch_linked_folders () {
+		try {
+			links_monitor = File.new_for_path (LinkedFolders.registry_path ()).monitor_file (FileMonitorFlags.WATCH_MOVES, null);
+			links_monitor.changed.connect ((file, other, event) => {
+				if (event != FileMonitorEvent.CHANGES_DONE_HINT && event != FileMonitorEvent.CREATED
+					&& event != FileMonitorEvent.DELETED && event != FileMonitorEvent.MOVED_IN
+					&& event != FileMonitorEvent.RENAMED) return;
+				if (reload_source != 0) Source.remove (reload_source);
+				reload_source = Timeout.add (400, on_reload_timeout);
+			});
+		} catch (Error e) {}
+	}
+
 	private void watch_notebook (Notebook? nb) {
 		foreach (var m in dir_monitors) m.cancel ();
 		dir_monitors.clear ();
 		var lnb = nb as LocalNotebook;
 		if (lnb == null || !lnb.available) return;
 		add_dir_monitor (lnb.path);
-		foreach (var f in lnb.folders) add_dir_monitor (@"$(lnb.path)/$f");
+		// folder_path: folders of linked folders are watched where they are.
+		foreach (var f in lnb.folders) add_dir_monitor (lnb.folder_path (f));
 	}
 
 	private void add_dir_monitor (string dir_path) {

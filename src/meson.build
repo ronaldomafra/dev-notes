@@ -31,6 +31,7 @@ folio_sources = [
   'ui/window/overview/markdown_preview.vala',
   'ui/window/overview/notebook_overview.vala',
   'ui/diagram/diagram_editor_window.vala',
+  'ui/diagram/editor_scheme.vala',
 
   'ui/edit_view/cheatsheet/markdown_cheatsheet.vala',
 
@@ -39,6 +40,7 @@ folio_sources = [
 
   'ui/widgets/markdown/markdown_buffer.vala',
   'ui/widgets/markdown/markdown_view.vala',
+  'ui/widgets/markdown/table_grid.vala',
   'ui/widgets/markdown/heading_popover.vala',
 
   'ui/widgets/theme_selector/theme_selector.vala',

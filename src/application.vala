@@ -90,6 +90,7 @@ public class Folio.Application : Adw.Application {
 		set_accels_for_action ("win.search-notes", {"<primary>f"});
 
 		set_accels_for_action ("win.save-note", {"<primary>s"});
+		set_accels_for_action ("win.toggle-reading", {"<primary>r"});
 		set_accels_for_action ("win.toggle-fullscreen", { "F11" });
 		set_accels_for_action ("win.zoom-out", { "<primary>minus"});
 		set_accels_for_action ("win.zoom-in", { "<primary>plus"});

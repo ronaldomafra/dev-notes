@@ -18,6 +18,8 @@ public class Folio.SelfTest : Object {
 		settings.set_string ("notes-dir", dir + "/data");
 		settings.set_string ("trash-dir", dir + "/data");
 		settings.set_boolean ("mermaid-preview", true);
+		// The older checks type in the editor; reading mode has its own part.
+		settings.set_boolean ("open-in-reading-mode", false);
 		var state = new Settings (@"$(Config.APP_ID).WindowState");
 		state.set_string ("note", "");
 		state.set_boolean ("maximized", false);
@@ -207,12 +209,34 @@ public class Folio.SelfTest : Object {
 			window.create_folder_from_ui ("", "From App");
 			check (GLib.FileUtils.test (ext + "/From App", FileTest.IS_DIR), "folder created inside the external folder");
 			yield wait (500);
+			// A folder linked into an external notebook (nothing written there)
+			var other = @"$dir/other-docs";
+			DirUtils.create_with_parents (other, 0755);
+			try { GLib.FileUtils.set_contents (other + "/spec.md", "# Spec\n"); } catch (Error e) {}
+			var ext_nb = nb as LocalNotebook;
+			try {
+				LinkedFolders.add (ext_nb, other);
+				model.reload_current_notebook ();
+				yield wait (300);
+				var linked_seen = false;
+				foreach (var n in nb.loaded_notes) if (n.rel_path == "other-docs/spec.md" && n.link != null) linked_seen = true;
+				check (linked_seen && !GLib.FileUtils.test (ext + "/other-docs", FileTest.EXISTS),
+					"folder linked into an external notebook (nothing written in it)");
+			} catch (Error e) {
+				check (false, "link into an external notebook: " + e.message);
+			}
 			screenshot ("04-external");
 			window.try_delete_notebook (nb);
 			check (GLib.FileUtils.test (ext + "/readme.md", FileTest.EXISTS)
 				&& model.notebook_provider.find_notebook ("Project Docs") == null,
 				"removing the external notebook keeps its files");
 		}
+
+		// Linked folder: a project folder inside a notebook, without copying
+		yield linked_tests ();
+
+		// Reading mode: the note formatted (tables, links, drawings)
+		yield reading_tests ();
 
 		// No WebKit data inside the notes folder
 		check (!GLib.FileUtils.test (@"$dir/data/$(Config.APP_ID)", FileTest.EXISTS), "WebKit left no folder in the notes dir");
@@ -248,6 +272,359 @@ public class Folio.SelfTest : Object {
 		} catch (Error e) {
 			return "";
 		}
+	}
+
+	// All files under `root` with their contents (to compare before/after).
+	private string tree_snapshot (string root) {
+		var sb = new StringBuilder ();
+		snapshot_dir (File.new_for_path (root), "", sb);
+		return sb.str;
+	}
+
+	private void snapshot_dir (File dir, string rel, StringBuilder sb) {
+		try {
+			var names = new Gee.ArrayList<string> ();
+			var en = dir.enumerate_children (FileAttribute.STANDARD_NAME, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+			FileInfo fi;
+			while ((fi = en.next_file ()) != null) names.add (fi.get_name ());
+			names.sort ();
+			foreach (var name in names) {
+				var child = dir.get_child (name);
+				var r = rel == "" ? name : rel + "/" + name;
+				if (child.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS) == FileType.DIRECTORY) {
+					sb.append (r + "/\n");
+					snapshot_dir (child, r, sb);
+				} else {
+					string text = "";
+					try { GLib.FileUtils.get_contents (child.get_path (), out text); } catch (Error e) {}
+					sb.append (r + "=" + text + "\n");
+				}
+			}
+		} catch (Error e) {}
+	}
+
+	private async void reading_tests () {
+		var model = window.window_model;
+		var nb = model.notebook_provider.find_notebook ("Selftest") as LocalNotebook;
+		if (nb == null) return;
+		model.select_notebook (nb);
+		yield wait (300);
+		var md = "# Documentation\n\nModules, one per **area**:\n\n| Module | What it documents |\n| --- | --- |\n"
+			+ "| `kmp-architecture/` | The shared module |\n| [bridge](Beta/Bridge.md) | Legacy seams |\n\n"
+			+ "## Where to start\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n<img src=x onerror=\"document.title='pwned'\">\n\n"
+			+ "![Diagrama](assets/docs-diagrama-1.drawio.svg)\n";
+		try {
+			GLib.FileUtils.set_contents (folder_of ("Docs.md"), md);
+			GLib.FileUtils.set_contents (folder_of ("Beta/Bridge.md"), "# Bridge\n");
+			DirUtils.create_with_parents (folder_of ("assets"), 0755);
+			GLib.FileUtils.set_contents (folder_of ("assets/docs-diagrama-1.drawio.svg"),
+				"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"40\"><rect width=\"120\" height=\"40\" fill=\"#3584e4\"/></svg>");
+		} catch (Error e) {}
+		model.reload_current_notebook ();
+		yield wait (400);
+		Note? docs = null;
+		foreach (var n in nb.loaded_notes) if (n.rel_path == "Docs.md") docs = n;
+		check (docs != null, "note for reading mode");
+		if (docs == null) return;
+
+		new Settings (Config.APP_ID).set_boolean ("open-in-reading-mode", true);
+		var tables = -1;
+		var handler = window.editor.reader_rendered.connect ((n) => tables = n);
+		model.select_note (docs);
+		for (int i = 0; i < 60 && tables < 0; i++) yield wait (100);
+		check (window.editor.reading, "Markdown notes open formatted (reading mode)");
+		check (tables == 1, @"the table is drawn as a table ($tables)");
+		yield wait (1200);
+		screenshot ("07-reading");
+		window.editor.disconnect (handler);
+
+		var web = find_reader (window.editor);
+		check (web != null, "reading page exists");
+		if (web != null) {
+			var svgs = yield eval_in (web, "document.querySelectorAll('.mermaid-block svg').length");
+			check (svgs == "1", @"Mermaid drawn in the page ($svgs)");
+			var cells = yield eval_in (web, "Array.from(document.querySelectorAll('td code')).map(e => e.textContent).join(',')");
+			check (cells == "kmp-architecture/", @"inline code inside cells ($cells)");
+			var img = yield eval_in (web, "document.querySelector('img.drawing').naturalWidth");
+			check (img == "120", @"drawings next to the note are shown (width $img)");
+			var title = yield eval_in (web, "document.title");
+			check (title != "pwned", "scripts written in a note don't run");
+			var href = yield eval_in (web, "document.querySelector('td a').href");
+			check (href == File.new_for_path (folder_of ("Beta/Bridge.md")).get_uri (), @"links resolve next to the note ($href)");
+			// Clicking a link to another note opens it
+			yield eval_in (web, "document.querySelector('td a').click(); 1");
+			yield wait (500);
+			check (model.note != null && model.note.rel_path == "Beta/Bridge.md", "a link to another note opens it");
+			yield wait (500);
+			var h1 = yield eval_in (web, "(document.querySelector('h1') || {}).textContent");
+			check (window.editor.reading && h1 == "Bridge", @"the other note is drawn when moving between notes ($h1)");
+			model.select_note (docs);
+			yield wait (600);
+			h1 = yield eval_in (web, "(document.querySelector('h1') || {}).textContent");
+			check (h1 == "Documentation", @"and back again ($h1)");
+		}
+
+		// Toggle: editing and back
+		model.select_note (docs);
+		yield wait (500);
+		window.toggle_reading ();
+		check (!window.editor.reading, "Ctrl+R switches to editing");
+		window.toggle_reading ();
+		check (window.editor.reading, "and back to the formatted note");
+		// Double-click on a block edits at its line
+		if (web != null) {
+			yield eval_in (web, "document.querySelector('[data-line] table').closest('[data-line]').dispatchEvent(new MouseEvent('dblclick', {bubbles: true})); 1");
+			yield wait (400);
+			Gtk.TextIter cur;
+			model.current_buffer.get_iter_at_mark (out cur, model.current_buffer.get_insert ());
+			check (!window.editor.reading && cur.get_line () == 4, @"double-click edits at that block (line $(cur.get_line ()))");
+		}
+		// In the editor, a table is a grid until the cursor enters it
+		var view = window.editor.markdown;
+		Gtk.TextIter top;
+		model.current_buffer.get_start_iter (out top);
+		model.current_buffer.place_cursor (top);
+		yield wait (600);
+		check (view.tables != null && view.tables.count == 1, @"editor shows the table as a grid ($(view.tables != null ? view.tables.count : -1))");
+		screenshot ("08-table-grid");
+		Gtk.TextIter in_table;
+		model.current_buffer.get_iter_at_line (out in_table, 5);
+		model.current_buffer.place_cursor (in_table);
+		yield wait (500);
+		check (view.tables.count == 0 && count_grids (view) == 0, @"the cursor in the table shows its text for editing (grids drawn: $(count_grids (view)))");
+		screenshot ("09-table-text");
+		model.current_buffer.place_cursor (top);
+		yield wait (500);
+		check (view.tables.count == 1, "leaving the table shows the grid again");
+		check (model.current_buffer.get_all_text () == md, "the grid never changes the note's text");
+
+		// Optional: real notes put in <test dir>/sample-notes, read one by one
+		var sample = @"$dir/sample-notes";
+		if (GLib.FileUtils.test (sample, FileTest.IS_DIR)) {
+			var info = new NotebookInfo ("Sample Notes");
+			info.custom_path = sample;
+			window.try_create_notebook (info);
+			yield wait (500);
+			var snb = model.notebook;
+			var drawn = 0, total = 0;
+			if (snb != null) {
+				var list = new Gee.ArrayList<Note> ();
+				list.add_all (snb.loaded_notes);
+				foreach (var n in list) {
+					if (!n.is_markdown) continue;
+					total++;
+					model.select_note (n);
+					var page = "";
+					for (int i = 0; i < 30; i++) {
+						yield wait (100);
+						page = yield eval_in (web, "document.getElementById('doc').textContent.length + ':' + document.querySelectorAll('[data-line]').length");
+						if (window.editor.reading && !page.has_prefix ("0:") && page != "") break;
+					}
+					var blocks = int.parse (page.split (":")[page.contains (":") ? 1 : 0]);
+					print ("INFO: sample %s -> %s\n", n.rel_path, page);
+					if (window.editor.reading && blocks > 0) drawn++;
+					if (total == 1) {
+						yield wait (1500);
+						screenshot ("10-sample");
+					}
+				}
+				window.try_delete_notebook (snb);
+			}
+			check (total > 0 && drawn == total, @"every sample note is drawn when moving between them ($drawn/$total)");
+			model.select_notebook (nb);
+			yield wait (300);
+		}
+
+		// New notes open for writing
+		window.create_note_in_folder ("");
+		yield wait (300);
+		check (model.note != null && !window.editor.reading, "a new note opens for editing");
+		new Settings (Config.APP_ID).set_boolean ("open-in-reading-mode", false);
+	}
+
+	private int count_grids (Gtk.Widget w) {
+		int n = w.has_css_class ("md-table-grid") ? 1 : 0;
+		for (var c = w.get_first_child (); c != null; c = c.get_next_sibling ()) n += count_grids (c);
+		return n;
+	}
+
+	private WebKit.WebView? find_reader (Gtk.Widget w) {
+		for (var c = w.get_first_child (); c != null; c = c.get_next_sibling ()) {
+			if (c is WebKit.WebView && c.visible && c.get_parent () is Gtk.Overlay) return (WebKit.WebView) c;
+			var r = find_reader (c);
+			if (r != null) return r;
+		}
+		return null;
+	}
+
+	private async string eval_in (WebKit.WebView web, string js) {
+		try {
+			var v = yield web.evaluate_javascript (js, -1, null, null, null);
+			return v.to_string ();
+		} catch (Error e) {
+			return "error: " + e.message;
+		}
+	}
+
+	private async void linked_tests () {
+		var model = window.window_model;
+		var proj = @"$dir/project2";
+		DirUtils.create_with_parents (proj + "/docs/api", 0755);
+		DirUtils.create_with_parents (proj + "/node_modules/pkg", 0755);
+		DirUtils.create_with_parents (proj + "/src", 0755);
+		try {
+			GLib.FileUtils.set_contents (proj + "/README.md", "# Project 2\n");
+			GLib.FileUtils.set_contents (proj + "/notes.txt", "plain\n");
+			GLib.FileUtils.set_contents (proj + "/docs/api/login.md", "# Login\n\nOriginal.\n");
+			GLib.FileUtils.set_contents (proj + "/src/main.c", "int main(){}\n");
+			GLib.FileUtils.set_contents (proj + "/node_modules/pkg/readme.md", "# pkg\n");
+		} catch (Error e) {}
+		var before = tree_snapshot (proj);
+
+		var nb = model.notebook_provider.find_notebook ("Selftest") as LocalNotebook;
+		check (nb != null, "Selftest notebook still there for the linked folder");
+		if (nb == null) return;
+		model.select_notebook (nb);
+		yield wait (300);
+		LinkedFolder? link = null;
+		try {
+			link = LinkedFolders.add (nb, proj);
+		} catch (Error e) {
+			check (false, "link a folder: " + e.message);
+			return;
+		}
+		model.reload_current_notebook ();
+		yield wait (400);
+		check (link.name == "project2" && nb.folders.contains ("project2"), "linked folder shows in the notebook");
+		check (!GLib.FileUtils.test (@"$dir/data/Selftest/project2", FileTest.EXISTS), "nothing copied into the notebook");
+
+		var linked = new Gee.ArrayList<string> ();
+		Note? login = null;
+		foreach (var n in nb.loaded_notes) {
+			if (n.link == null) continue;
+			linked.add (n.rel_path);
+			if (n.rel_path == "project2/docs/api/login.md") login = n;
+		}
+		linked.sort ();
+		check (string.joinv (",", linked.to_array ()) == "project2/README.md,project2/docs/api/login.md,project2/notes.txt",
+			"linked folder lists only .md/.txt, skipping node_modules (" + string.joinv (",", linked.to_array ()) + ")");
+		check (login != null && login.path == proj + "/docs/api/login.md", "linked note reads the file in place");
+		try {
+			LinkedFolders.add (nb, proj);
+			check (false, "linking the same folder twice is refused");
+		} catch (Error e) {
+			check (true, "linking the same folder twice is refused");
+		}
+		if (login == null) return;
+
+		// Read-only until allowed
+		model.select_note (login);
+		yield wait (500);
+		check (window.editor.link_locked, "linked note opens read-only");
+		var bold = window.lookup_action ("format-bold") as SimpleAction;
+		check (bold != null && !bold.enabled, "formatting is off for a read-only linked note");
+		model.current_buffer.insert_at_cursor ("CHANGED ", -1);
+		model.is_unsaved = true;
+		window.save_current_note ();
+		yield wait (200);
+		check (tree_snapshot (proj) == before, "a read-only linked note is never written");
+		window.editor.edit_diagram (0);
+		window.try_move_note_to_folder (login, "");
+		check (GLib.FileUtils.test (proj + "/docs/api/login.md", FileTest.EXISTS), "notes can't leave the linked folder");
+		screenshot ("05-linked-readonly");
+
+		// Changes made by other programs show up
+		try {
+			GLib.FileUtils.set_contents (proj + "/docs/new-from-editor.md", "# New\n");
+		} catch (Error e) {}
+		yield wait (1500);
+		var seen = false;
+		foreach (var n in nb.loaded_notes) if (n.rel_path == "project2/docs/new-from-editor.md") seen = true;
+		check (seen, "file created in the linked folder by another program shows up");
+
+		// Allowed: edits go to the file in place
+		LinkedFolders.allow_edit (link.source);
+		model.select_note (null);
+		yield wait (100);
+		foreach (var n in nb.loaded_notes) if (n.rel_path == "project2/docs/api/login.md") login = n;
+		model.select_note (login);
+		yield wait (500);
+		check (!window.editor.link_locked && bold.enabled, "after \"Allow Editing\" the note can be edited");
+		Gtk.TextIter end;
+		model.current_buffer.get_end_iter (out end);
+		model.current_buffer.insert (ref end, "Edited in Dev Notes.\n", -1);
+		model.is_unsaved = true;
+		window.save_current_note ();
+		yield wait (200);
+		string text = "";
+		try { GLib.FileUtils.get_contents (proj + "/docs/api/login.md", out text); } catch (Error e) {}
+		check (text.has_suffix ("Edited in Dev Notes.\n"), "allowed edit is saved to the linked file");
+		screenshot ("06-linked-editable");
+
+		// More than one link in the same notebook, through the app's dialogs
+		var proj3 = @"$dir/project3";
+		var proj4 = @"$dir/data";   // holds the notebook itself
+		DirUtils.create_with_parents (proj3 + "/sub", 0755);
+		try { GLib.FileUtils.set_contents (proj3 + "/sub/three.md", "# Three\n"); } catch (Error e) {}
+		foreach (var src in new string[] { proj3, proj4 }) {
+			window.link_folder_from_ui (nb, src);
+			yield wait (200);
+			var dialog = window.visible_dialog as Adw.AlertDialog;
+			check (dialog != null, "the name dialog opens for " + Path.get_basename (src));
+			if (dialog != null) {
+				dialog.response ("ok");
+				dialog.force_close ();
+			}
+			yield wait (400);
+		}
+		var names = new Gee.ArrayList<string> ();
+		foreach (var l in LinkedFolders.for_notebook (nb.name)) names.add (l.name);
+		check (names.size == 3 && names.contains ("project3") && names.contains ("data"),
+			"several folders linked in one notebook (" + string.joinv (",", names.to_array ()) + ")");
+		var three = false, own_twice = false;
+		foreach (var n in nb.loaded_notes) {
+			if (n.rel_path == "project3/sub/three.md") three = true;
+			if (n.rel_path.has_prefix ("data/Selftest/")) own_twice = true;
+		}
+		check (three && nb.folders.contains ("data"), "every linked folder shows its notes");
+		check (!own_twice, "a linked folder that holds the notebook doesn't list the notebook again");
+		try {
+			LinkedFolders.remove (nb.name, "project3");
+			LinkedFolders.remove (nb.name, "data");
+		} catch (Error e) {}
+		model.reload_current_notebook ();
+		yield wait (300);
+
+		// Nickname: only the name in the notebook changes
+		model.select_note (null);
+		try {
+			link = LinkedFolders.rename (nb, link.name, "Project docs");
+		} catch (Error e) {
+			check (false, "rename link: " + e.message);
+		}
+		model.reload_current_notebook ();
+		yield wait (300);
+		var renamed_ok = false;
+		foreach (var n in nb.loaded_notes) if (n.rel_path == "Project docs/docs/api/login.md" && n.path == proj + "/docs/api/login.md") renamed_ok = true;
+		check (renamed_ok && nb.folders.contains ("Project docs") && !nb.folders.contains ("project2")
+			&& GLib.FileUtils.test (proj, FileTest.IS_DIR), "linked folder renamed in the notebook; the folder on disk keeps its name");
+		try {
+			LinkedFolders.rename (nb, link.name, "Alpha");
+			check (false, "a nickname can't take an existing folder's name");
+		} catch (Error e) {
+			check (true, "a nickname can't take an existing folder's name");
+		}
+
+		// Unlink: the folder leaves the notebook, its files stay
+		model.select_note (null);
+		try {
+			LinkedFolders.remove (link.notebook, link.name);
+		} catch (Error e) {}
+		model.reload_current_notebook ();
+		yield wait (300);
+		check (!nb.folders.contains ("Project docs"), "unlinked folder leaves the notebook");
+		check (GLib.FileUtils.test (proj + "/README.md", FileTest.EXISTS) && GLib.FileUtils.test (proj + "/src/main.c", FileTest.EXISTS),
+			"unlinking keeps the folder's files");
 	}
 
 	private async void diagram_tests () {

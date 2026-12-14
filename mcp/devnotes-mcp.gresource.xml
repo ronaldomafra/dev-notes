@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/ronaldomafra/DevNotes/">
+    <file alias="mermaid/drawio-host.html">mermaid/drawio-host.html</file>
+  </gresource>
+</gresources>

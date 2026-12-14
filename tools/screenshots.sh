@@ -9,7 +9,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGES="$ROOT/docs/images"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/devnotes-shots.XXXXXX")"
 mkdir -p "$IMAGES"
-if flatpak ps --columns=application | grep -qx "$APP_ID"; then
+# Only the app window counts: devnotes-mcp (run by agents) shares the app ID.
+if pgrep -f "^(/app/bin/)?$APP_ID( |$)" >/dev/null; then
 	echo "Close Dev Notes before taking the screenshots." >&2
 	exit 2
 fi

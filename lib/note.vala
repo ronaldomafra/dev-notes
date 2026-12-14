@@ -37,8 +37,22 @@ public class Folio.Note : Object {
 	}
 
 	public string path {
-		owned get { return @"$(_notebook.path)/$rel_path"; }
+		owned get {
+			if (_link != null) return Path.build_filename (_link.path_for (_folder), file_name);
+			return @"$(_notebook.path)/$rel_path";
+		}
 	}
+
+	// Set when the note lives in a linked folder (its file is in that folder).
+	public LinkedFolder? link {
+		get { return _link; }
+	}
+
+	public void set_link (LinkedFolder? link) {
+		_link = link;
+	}
+
+	private LinkedFolder? _link = null;
 
 	public DateTime time_modified {
 		get { return _time_modified; }

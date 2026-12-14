@@ -19,6 +19,18 @@
   <launchable type="desktop-id">@app_id@.desktop</launchable>
 
   <releases>
+    <release type="stable" version="1.1.0" date="2026-12-14">
+      <description translate="no">
+        <p>Dev Notes 1.1.0:</p>
+        <ul>
+          <li>Notes open formatted (reading mode); Ctrl+R switches to editing.</li>
+          <li>Tables show as a grid in the editor.</li>
+          <li>Linked folders: a project's docs folder inside a notebook, without copying.</li>
+          <li>MCP server (devnotes-mcp) for coding agents.</li>
+          <li>Notes are indented under their folder in the sidebar.</li>
+        </ul>
+      </description>
+    </release>
     <release type="stable" version="1.0.0" date="2026-12-14">
       <description translate="no">
         <p>First release of Dev Notes (based on Folio 26.01):</p>

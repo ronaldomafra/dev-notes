@@ -56,7 +56,10 @@ public class Folio.FolderRow : Gtk.Box {
 		this.folder = folder;
 		this.row = row;
 		label.label = folder.name;
-		tooltip_text = folder.rel_path;
+		var link = folder.link;
+		tooltip_text = link != null && folder.is_link_root
+			? _("Linked folder: %s").printf (link.source)
+			: folder.rel_path;
 		var lnb = folder.notebook as LocalNotebook;
 		var n = lnb != null ? lnb.count_notes_in (folder.rel_path) : 0;
 		count.label = n > 0 ? n.to_string () : "";
@@ -76,6 +79,10 @@ public class Folio.FolderRow : Gtk.Box {
 	}
 
 	private void update_icon () {
+		if (folder != null && folder.is_link_root) {
+			icon.icon_name = "insert-link-symbolic";
+			return;
+		}
 		icon.icon_name = (row != null && row.expanded) ? "folder-open-symbolic" : "folder-symbolic";
 	}
 
@@ -133,11 +140,16 @@ public class Folio.FolderRow : Gtk.Box {
 		var rename = menu_button (_("Rename…"));
 		var open = menu_button (_("Open Containing Folder"));
 		var trash = menu_button (_("Move to Trash"));
+		var unlink = menu_button (_("Unlink Folder…"));
 		box.append (new_note);
 		box.append (new_folder);
-		box.append (rename);
+		// A linked folder is renamed or deleted in the user's files, not here.
+		var linked = f.link != null;
+		// The root of a link can be renamed: only its name in the notebook.
+		if (!linked || f.is_link_root) box.append (rename);
 		box.append (open);
-		box.append (trash);
+		if (!linked) box.append (trash);
+		if (f.is_link_root) box.append (unlink);
 
 		var p = new Gtk.Popover () {
 			child = box,
@@ -157,6 +169,7 @@ public class Folio.FolderRow : Gtk.Box {
 		rename.clicked.connect (() => { p.popdown (); window.request_rename_folder (f); });
 		open.clicked.connect (() => { p.popdown (); window.open_folder (f.path); });
 		trash.clicked.connect (() => { p.popdown (); window.request_delete_folder (f); });
+		unlink.clicked.connect (() => { p.popdown (); window.request_unlink_folder (f); });
 
 		popover = p;
 		p.popup ();
@@ -200,6 +213,10 @@ public class Folio.SidebarItem : Gtk.Box {
 		folder_row.visible = folder != null;
 		note_card.visible = note != null;
 		expander.hide_expander = folder == null;
+		// A note sits under its folder's name, not under its arrow: one step
+		// further in than the arrow, so it reads as inside the folder.
+		// (In a notebook without folders the notes stay flush left.)
+		expander.indent_for_icon = note != null && note.notebook != null && note.notebook.folders.size > 0;
 		if (folder != null) {
 			add_css_class ("folder");
 			folder_row.bind (folder, row);
