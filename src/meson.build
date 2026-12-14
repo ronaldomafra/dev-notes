@@ -2,6 +2,7 @@ folio_sources = [
   'main.vala',
   'application.vala',
   'selftest.vala',
+  'docshots.vala',
 
   'ui/strings.vala',
 

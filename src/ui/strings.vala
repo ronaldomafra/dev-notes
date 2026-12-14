@@ -52,11 +52,11 @@ public class Folio.Strings {
 	public abstract const string PICK_NOTE_FONT = _("Pick primary font for notes");
 	public abstract const string PICK_CODE_FONT = _("Pick monospace font for code");
 	public abstract const string FILE_CHANGED_ON_DISK = _("File Changed On Disk");
-	public abstract const string FILE_CHANGED_DIALOG_TRIPLE = _("The file has changed on disk since it was last saved/loaded by Folio.\n\nYou may do one of the following:\n\n • Reload the file (discarding any changes you have made in Folio)\n • Overwrite the file (discarding any changes made outside of Folio)\n • Cancel the operation and manually resolve the issue\n\nNote: Canceling the save if you have already moved to a new note/notebook will discard your changes.");
+	public abstract const string FILE_CHANGED_DIALOG_TRIPLE = _("The file has changed on disk since it was last saved/loaded by Dev Notes.\n\nYou may do one of the following:\n\n • Reload the file (discarding any changes you have made in Dev Notes)\n • Overwrite the file (discarding any changes made outside of Dev Notes)\n • Cancel the operation and manually resolve the issue\n\nNote: Canceling the save if you have already moved to a new note/notebook will discard your changes.");
 	public abstract const string FILE_CHANGED_RELOAD = _("Reload");
 	public abstract const string FILE_CHANGED_OVERWRITE = _("Overwrite");
 	public abstract const string FILE_CHANGED_CANCEL = _("Cancel");
-	public abstract const string FILE_CHANGED_DIALOG_DOUBLE = _("The file has changed on disk by another application.\n\nYou may do one of the following:\n\n • Reload the file (discarding any changes you have made in Folio)\n • Overwrite the file (discarding any changes made outside of Folio)");
+	public abstract const string FILE_CHANGED_DIALOG_DOUBLE = _("The file has changed on disk by another application.\n\nYou may do one of the following:\n\n • Reload the file (discarding any changes you have made in Dev Notes)\n • Overwrite the file (discarding any changes made outside of Dev Notes)");
 	public abstract const string NEW_NOTE_NAME = _("Note");
 	public abstract const string NEW_NOTE_NAME_X = _("Note %i");
 	public abstract const string NOTE_SORT_ORDER_TIME_ASC = _("Modified Time - Ascending");

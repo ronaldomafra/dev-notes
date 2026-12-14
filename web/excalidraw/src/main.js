@@ -50,7 +50,8 @@ async function load(opts = {}) {
         elements: scene.elements,
         appState: { ...scene.appState, theme: state.theme },
       });
-      api.scrollToContent(scene.elements, { fitToContent: true });
+      await redrawWithFonts();
+      api.scrollToContent(api.getSceneElements(), { fitToContent: true });
     } else {
       api.resetScene();
     }
@@ -61,6 +62,26 @@ async function load(opts = {}) {
   } finally {
     setTimeout(() => { loading = false; }, 0);
   }
+}
+
+// Excalidraw only loads the fonts of a scene given at start-up; a scene loaded
+// later is drawn with a fallback font. Load the fonts the texts use, then draw
+// the texts again (new element objects drop the cached rendering).
+const FONT_NAMES = { 1: "Virgil", 2: "Helvetica", 3: "Cascadia", 5: "Excalifont", 6: "Nunito",
+  7: "Lilita One", 8: "Comic Shanns", 9: "Liberation Sans", 10: "Assistant" };
+async function redrawWithFonts() {
+  const texts = api.getSceneElements().filter((e) => e.type === "text");
+  if (texts.length === 0) return;
+  const loads = [];
+  for (const e of texts) {
+    const name = FONT_NAMES[e.fontFamily];
+    if (name) loads.push(document.fonts.load(`20px "${name}"`, e.text || "a").catch(() => {}));
+  }
+  await Promise.all(loads);
+  api.updateScene({
+    elements: api.getSceneElementsIncludingDeleted().map((e) =>
+      e.type === "text" ? { ...e, version: e.version + 1, versionNonce: Math.floor(Math.random() * 2 ** 31) } : e),
+  });
 }
 
 async function save() {

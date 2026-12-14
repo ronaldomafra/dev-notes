@@ -7,9 +7,9 @@ StartupWMClass=@app_id@
 
 Name=Dev Notes
 GenericName=Notes Manager
-Comment=Take notes
+Comment=Markdown notes with diagrams and drawings
 
-Keywords=Notebook;Note;Notes;Text;Markdown;Notepad;Write;School;Post-it;Sticky;
+Keywords=Notebook;Note;Notes;Text;Markdown;Notepad;Write;Developer;Mermaid;Diagram;Drawing;draw.io;Excalidraw;
 Icon=@app_id@
 Categories=GTK;Utility;TextEditor;GNOME;
 StartupNotify=true

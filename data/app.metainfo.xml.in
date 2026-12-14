@@ -2,28 +2,35 @@
 <component type="desktop-application">
   <id>@app_id@</id>
   <name translate="no">Dev Notes</name>
-  <summary>Beautiful markdown note-taking app</summary>
+  <summary>Markdown notes for developers, with diagrams and drawings</summary>
   <description>
-    <p>Create notebooks and take notes in markdown</p>
-    <p>Some features include:</p>
+    <p>Dev Notes is a markdown note-taking app for GNOME, made for day-to-day development work. It is based on Folio.</p>
     <ul>
-      <li>Almost WYSIWYG markdown rendering</li>
-      <li>Searchable through GNOME search</li>
-      <li>Highlight and strikethrough text formatting</li>
-      <li>App themeing based on notebook color</li>
-      <li>Trash can</li>
-      <li>Markdown document</li>
-      <li>Optional line numbers</li>
-      <li>Optional auto save</li>
-      <li>Open links with Control-Click</li>
-      <li>Link to other notes in Folio</li>
-      <li>Automatically create links for bare URL's and e-mail addresses</li>
+      <li>Folders inside notebooks, and notebooks that live in any folder (for example a project's docs)</li>
+      <li>Notebook overview: a free canvas with your folders and notes, with previews on hover</li>
+      <li>Live Mermaid preview next to the note</li>
+      <li>Embedded diagram editor (draw.io) and drawing editor (Excalidraw), working offline</li>
+      <li>Turn a Mermaid diagram into an editable drawing, with pencil, free text and notes</li>
+      <li>Floating formatting toolbar, text width and margins right in the editor</li>
+      <li>Plain markdown files: notes and drawings open in other tools too</li>
     </ul>
   </description>
 
   <launchable type="desktop-id">@app_id@.desktop</launchable>
 
   <releases>
+    <release type="stable" version="1.0.0" date="2026-12-14">
+      <description translate="no">
+        <p>First release of Dev Notes (based on Folio 26.01):</p>
+        <ul>
+          <li>Folders in notebooks and external notebooks.</li>
+          <li>Notebook overview canvas.</li>
+          <li>Live Mermaid preview.</li>
+          <li>Embedded draw.io and Excalidraw editors, offline.</li>
+          <li>More formatting, floating toolbar, text width in the editor.</li>
+        </ul>
+      </description>
+    </release>
     <release type="stable" version="26.01" date="2026-04-16">
       <description translate="no">
         <p>Changes:</p>
@@ -499,24 +506,24 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/toolstack/Folio/main/meta/folio-desktop.png</image>
-      <caption>Main Folio window in light mode</caption>
+      <image>https://raw.githubusercontent.com/ronaldomafra/dev-notes/main/docs/images/01-main.png</image>
+      <caption>Notes with folders and the live Mermaid preview</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/toolstack/Folio/main/meta/folio-desktop-dark.png</image>
-      <caption>Main Folio window in dark mode</caption>
+      <image>https://raw.githubusercontent.com/ronaldomafra/dev-notes/main/docs/images/02-overview.png</image>
+      <caption>Notebook overview with a note preview</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/toolstack/Folio/main/meta/folio-mobile.png</image>
-      <caption>Folio on small/mobile screens</caption>
+      <image>https://raw.githubusercontent.com/ronaldomafra/dev-notes/main/docs/images/03-drawio.png</image>
+      <caption>A Mermaid diagram edited in the embedded draw.io editor</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/toolstack/Folio/main/meta/folio-preferences.png</image>
-      <caption>Folio preferences screen</caption>
+      <image>https://raw.githubusercontent.com/ronaldomafra/dev-notes/main/docs/images/04-note-with-drawing.png</image>
+      <caption>The edited diagram shown next to the note</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/toolstack/Folio/main/meta/folio-three-pane-mode.png</image>
-      <caption>Folio in three pane mode</caption>
+      <image>https://raw.githubusercontent.com/ronaldomafra/dev-notes/main/docs/images/05-excalidraw.png</image>
+      <caption>Free drawing with the embedded Excalidraw editor</caption>
     </screenshot>
   </screenshots>
 
@@ -524,11 +531,13 @@
   <project_license>GPL-3.0+</project_license>
   <content_rating type="oars-1.1"/>
 
-  <developer_name translate="no">Greg Ross</developer_name>
-  <project_group translate="no">toolstack.com</project_group>
+  <developer id="io.github.ronaldomafra">
+    <name translate="no">Ronaldo Mafra</name>
+  </developer>
 
-  <url type="homepage">https://github.com/toolstack/Folio</url>
-  <url type="bugtracker">https://github.com/toolstack/Folio/issues</url>
+  <url type="homepage">https://github.com/ronaldomafra/dev-notes</url>
+  <url type="bugtracker">https://github.com/ronaldomafra/dev-notes/issues</url>
+  <url type="vcs-browser">https://github.com/ronaldomafra/dev-notes</url>
 
   <branding>
     <color type="primary" scheme_preference="light">#c6eabf</color>

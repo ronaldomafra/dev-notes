@@ -1,244 +1,169 @@
-# <img src="./data/icons/hicolor/scalable/apps/io.github.ronaldomafra.DevNotes.svg" height="64"/> Dev Notes
+# <img src="data/icons/hicolor/scalable/apps/io.github.ronaldomafra.DevNotes.svg" height="56" align="top"/> Dev Notes
 
-> **Fork pessoal do [Folio](https://github.com/toolstack/Folio)** adaptado para uso em desenvolvimento.
-> App ID `io.github.ronaldomafra.DevNotes` — roda lado a lado com o Folio sem compartilhar configurações nem notas.
-> Build local: `./build.flatpak.sh` · Executar: `flatpak run io.github.ronaldomafra.DevNotes` · Planejamento: [docs/BACKLOG.md](docs/BACKLOG.md)
+**Markdown notes for developers on GNOME, with diagrams and free drawing that work fully offline.**
 
----
+Dev Notes is a fork of [Folio](https://github.com/toolstack/Folio). It keeps Folio's clean, almost WYSIWYG Markdown editor and adds what I missed while coding: folders, Mermaid diagrams, an embedded **draw.io** editor, an embedded **Excalidraw** whiteboard, a notebook overview, and notebooks that point to any folder on disk, such as a project's `docs/`.
 
-## Folio (README original)
+Notes stay as plain `.md` files and drawings as `.svg` files next to them, so git, VS Code, Obsidian and GitHub can all read them.
 
-## Take notes in markdown
+🇧🇷 [Leia em português](README.pt-BR.md)
 
-A beautiful markdown note-taking app for GNOME (forked from [Paper](https://gitlab.com/posidon_software/paper)).
+![Dev Notes: a note with its Mermaid diagram](docs/images/01-main.png)
 
-Contributions are appreciated, see below for how to help translate Folio!
+## Features
 
-## Some of Folio's features are:
+- **Markdown editor**:
+  - almost WYSIWYG;
+  - headings, bold, italic, strike-through, highlight, links, code, lists, checklists, quotes, code blocks, tables and images.
+- **Floating toolbar**:
+  - drag it anywhere, or dock it to any side of the editor;
+  - text width and margins are set right from the toolbar.
+- **Folders** inside notebooks, shown as a tree. Notes can be dragged between folders.
+- **Notebook overview**: cards for folders and notes that you can arrange freely, with a preview when you hover over a card.
+- **Mermaid**: ` ```mermaid ` blocks are drawn live in a side panel as you type, and each diagram can be exported as SVG.
+- **draw.io editor (embedded)**:
+  - turn a Mermaid diagram into a draw.io diagram, or start a new one;
+  - move shapes, connect them, then annotate with the pencil, loose text and sticky notes.
+- **Excalidraw whiteboard (embedded)**: hand-drawn sketches and free drawing.
+- **Drawings stay in the note**:
+  - each drawing is saved as `assets/<note>-….drawio.svg` or `….excalidraw.svg` and linked in the note with `![…](…)`;
+  - it shows up in the note's preview panel, and a click on **Edit** opens it again;
+  - the file is a normal SVG that still holds the editable drawing.
+- **Notebooks anywhere on disk**: point a notebook to an existing folder. Changes made by other programs are picked up automatically.
+- **Works offline**: draw.io, Excalidraw and Mermaid are bundled in the app, and the app has no network permission.
+- Runs **next to Folio**: separate app ID, settings and notes folder.
 
- - Almost WYSIWYG markdown rendering
- - Searchable through GNOME search
- - Highlight and strike-through text formatting
- - Application theming based on notebook color
- - Trash can
- - Markdown document
- - Optional line numbers
- - Optional auto save
- - Open links with Control-Click
- - Link to other notes in Folio
- - Automatically create links for bare URL's and e-mail addresses
+## Installing
 
-## Get Folio
+Dev Notes is not on Flathub yet. Build and install it locally with Flatpak:
 
-The recommended way of installing Folio is through [Flatpak](https://flatpak.org) or [Snap](https://snapcraft.io) or as an [AppImage](https://appimage.org):
+```bash
+# Once: Flatpak tools and the GNOME 50 SDK
+sudo apt install flatpak flatpak-builder        # or your distribution's equivalent
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.gnome.Sdk//50 org.gnome.Platform//50
 
-### From Flathub
-<a href="https://flathub.org/apps/com.toolstack.Folio" target="_blank">
-  <img src="https://flathub.org/assets/badges/flathub-badge-en.png" width="200"/>
-</a>
+# Build and install (user install)
+git clone https://github.com/ronaldomafra/dev-notes.git
+cd dev-notes
+./build.flatpak.sh
 
-### From Snapcraft
-<a href="https://snapcraft.io/folio">
-  <img alt="Get it from the Snap Store" src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg" />
-</a>
+# Run
+flatpak run io.github.ronaldomafra.DevNotes
+```
 
-### AppImage
-<a href="https://github.com/toolstack/Folio/releases">
-  <img alt="Get it as an AppImage" src="https://raw.githubusercontent.com/KhushrajRathod/TeleDrive/main/icon/vector/download-appimage.svg" />
-</a>
+Published releases also come with a `DevNotes.flatpak` bundle (built by the GitHub workflow). Install it with `flatpak install --user DevNotes.flatpak`.
 
-### Manually
-Go to the current [GitHub Releases](https://github.com/toolstack/Folio/releases) page, select the latest release, and download the asset called `Folio-YY.##.flatpak`.  Once downloaded, use `flatpak install Folio-YY.##.flatpak` to install Folio on your computer.
+Notes are stored in `~/.var/app/io.github.ronaldomafra.DevNotes/data`. To change that, go to **Preferences → Notes Storage Location**, or point each notebook to its own folder.
 
-You can use the same process to update to a newer release as well.
+## How to use
 
-## Libraries Used
- - [libadwaita](https://gitlab.gnome.org/GNOME/libadwaita)
- - [gtksourceview-5](https://gitlab.gnome.org/GNOME/gtksourceview)
+### 1. Notebooks, folders and notes
 
-## License
-The source code is GPLv3
+- **Notebooks** are in the narrow column on the left. Create one with the menu (☰) → **New Notebook** (`Ctrl+Shift+N`).
+  - In the **Location** field, pick an existing folder (for example `~/projects/my-app/docs`) to edit the files that are already there.
+- **Folders**: the folder button at the top of the list (`Ctrl+Alt+N`).
+- **Notes**: `+` (`Ctrl+N`). A new note goes into the selected folder.
+- To move a note, drag it onto a folder, or use **Move to Folder…** in its menu.
 
-## Notes Storage
-By default, notes are stored in `~/.var/app/com.toolstack.Folio/data`,
-but that can be changed in preferences
+### 2. Writing
 
-## Translations
-Folio has been translated into several different languages by users.  Previously this was done by submitting pull requests to add the various language files.
+The toolbar floats over the editor:
 
-Folio now has an online [localization portal](https://localize.toolstack.com/projects/folio/), if you would like to participate in translating Folio, send an [e-mail](mailto://greg@toolstack.com) and request access for the language you would like to translate.
+- drag it by its handle (⠿);
+- **Toolbar Position** docks it at the top, bottom, left or right, and sets its opacity;
+- **Text Width and Margins** (`↔`) sets the width of the text.
 
-## Build Instructions
-Flatpak build requires flatpak-building installed.
+| Shortcut | Action | Shortcut | Action |
+|---|---|---|---|
+| `Ctrl+B` | Bold | `Ctrl+Shift+L` | Bulleted list |
+| `Ctrl+I` | Italic | `Ctrl+Shift+O` | Numbered list |
+| `Ctrl+T` | Strike-through | `Ctrl+Shift+X` | Checklist |
+| `Ctrl+H` | Highlight | `Ctrl+Shift+Q` | Quote |
+| `Ctrl+K` | Link | `Ctrl+Shift+C` | Code block |
+| `Ctrl+Enter` | Horizontal rule | `Ctrl+Shift+T` | Table |
+| `Ctrl+F` | Search notes | `Ctrl+S` | Save |
+| `Ctrl+Shift+G` | Notebook overview | `F9` | Show or hide the sidebar |
 
-### Local builds (NOT RECOMMENDED)
- - change into the top level source directory
- - to configure the build environment (required only once), run `meson build`
- - change into the build directory
- - to build Folio, run `ninja`
- - to install Folio, run `ninja install`
- - to run Folio, run `src/com.toolstack.Folio`
+### 3. Mermaid diagrams
 
-### Flatpak builds
- - install flatpak-builder if not already installed
- - change into the top level source directory
- - run `build.flatpak.sh`
+Write a ` ```mermaid ` block, or use the toolbar's **Insert Mermaid Diagram** button. The **Diagram Preview** panel opens by itself and redraws the diagram as you type:
 
-### Snap builds
- - Install snapcraft if not already installed
- - change into the top level source directory
- - to build the snap, run `snapcraft`
- - to install locally, run `sudo snap install ./folio_YY.XX_amd64.snap --dangerous`
- - to launch the snap, run `folio`
+- a syntax error is shown under the diagram, and the last valid drawing stays;
+- a click on the diagram moves the cursor to its code;
+- hover over a diagram to **Copy SVG** or **Save SVG…**.
 
-### AppImage builds
- - Install [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) if not already installed
- - change into the AppImage directory in the main Folio directory
- - run AppImage script `./folio.build.appimage.sh`
- - to launch the AppImage, run `./Folio-x86_64.AppImage`
+### 4. Notebook overview
 
-## Release instructions
-Folio uses a YY.## version format string, where YY is the two digit year (aka 23, 24, 25, etc) and ## is the release number of the year (aka 01 for the first release, 02 for the second release, etc., not the month number).
+The grid button next to the sidebar button (`Ctrl+Shift+G`) shows the current notebook or folder as cards:
 
-The release version is located in the main `meson.build` file, no other files contain the version number.
+- hover over a note to read it without opening it;
+- hover over a folder to see what is inside;
+- drag cards anywhere, like a desktop; drop a note on a folder card to move it there. **Arrange** (grid button or right-click on the background) sorts them by name or by last edit;
+- click to open.
 
-The full changelog is located in `data/app.metainfo.xml.in` and the current release for the about dialog is in `src/application.vala`.
+![Notebook overview with a note preview](docs/images/02-overview.png)
 
-Before doing a release, make sure to e-mail the translation editors to let them know to update the translations.  This should be done at least 2 days in advance to give them time to make their updates.  Once they update are done, make sure to export the translations and commit them to git.
+### 5. Editing a diagram with draw.io: shapes, pencil and notes
 
-Once updated, edit the flatpak and snap files:
- - change into the top level source directory
- - edit `com.toolstack.Folio.json` and update the `tag` value for sources, also **remove** the `commit` hash (don't forget to remove the comma on the line above) temporarily (we'll add it back later)
- - change into the `snap` directory
- - edit `snapcraft.yaml` and update the `source-tag`
+Hover over a diagram in the preview panel and click **Edit**. The Mermaid diagram opens in draw.io, in its own window:
 
-Commit everything to git.
+- move shapes, connect them, and add new ones from the shape library;
+- use the **pencil** (freehand) to circle things, write loose text, or add sticky notes;
+- the **Editor Appearance** menu in the header switches the draw.io layout: *Whiteboard* (the default), *Classic* (shape library) or *Hand-drawn sketch*;
+- **Save** (`Ctrl+S`) writes `assets/<note>-diagrama-N.drawio.svg`.
 
-Now go to github and do the release.
+![draw.io with a pencil circle, loose text and a sticky note](docs/images/03-drawio.png)
 
-After the release is done get the hash value for the commit for the new release tag and then add back the `commit` line in `com.toolstack.Folio.json`.  Commit it back to git as well.
+After the first save, the note links to the drawing. The original Mermaid code stays below the link as a backup (` ```mermaid-original `), so you can still read it or reimport it. From now on the panel shows the drawing:
 
-Two actions should have been kicked off on the github release, one to build the flatpak and the other to build the snap.  These will take a few minutes to complete, but once they do, go to each one and download the built assets.
+- **Edit** opens the drawing again;
+- **Reimport from Mermaid** replaces the drawing with the diagram from the backup code.
 
-You will need to build the AppImage manually, follow the instructions above on how to do that and retrieve the generated Folio-x86_64.AppImage file.
+![The note now shows the edited drawing](docs/images/04-note-with-drawing.png)
 
-Extract both zips that you downloaded and rename the resulting flatpak/snap/AppImage to "Folio-YY.XX\[-platform\].\[flatpak/snap/AppImage\]".
+### 6. Drawings and new diagrams from the toolbar
 
-Go back to the release and attach these files to the release assets.
+- **Insert draw.io Diagram** opens an empty draw.io diagram.
+- **Insert Drawing** opens an Excalidraw whiteboard for free drawing and hand-drawn sketches.
 
-Now do the releases on Flathub and Snapcraft.
+When you save, the drawing goes to `assets/` and its link is placed where the cursor was. The app menu also has **New Diagram**, **New Drawing** and **Open Diagram or Drawing…**, for drawings that don't belong to a note.
 
-### Flathub release
- - get a clone of the flathub repo: `https://github.com/flathub/com.toolstack.Folio.git`
- - create a new branch labeled "YY.XX"
- - switch to the new branch
- - edit `com.toolstack.Folio.json` and update both the `tag` and `commit` lines to reflect the new release as well as any other changes since the last release (ie. runtime version, etc.)
- - commit the changes
- - go to github and create a new PR to merge the branch into master
- - commit the PR
- - monitor the [buildbot](https://buildbot.flathub.org/#/)
+![Excalidraw whiteboard](docs/images/05-excalidraw.png)
 
-### Snap release (old way)
- - after build, login to your snapcraft [account](https://snapcraft.io)
- - go to the folio page, then select releases
- - find the new build  in the "Revisions available to release" section
- - click on "Promote/close" and select latest/stable
- - click on "Save"
+![A note with a draw.io diagram and an Excalidraw drawing](docs/images/06-note-with-drawings.png)
 
-### Snap release (new way)
- - after build, login to your snapcraft account `snapcraft login`
- - upload the build `snapcraft upload --release=stable folio_YY.##_amd64.snap`
+The files are ordinary SVGs. They show up in any Markdown viewer (GitHub included), and the editable drawing is saved inside the SVG.
 
-### Snap release (new, new way)
- - login to your snapcraft [account](https://snapcraft.io)
- - go to the folio builds page
- - wait for builds to complete
- - go to the releases page
- - find the current release and select "Promote/close" (hover over the release line to see the button)
- - select latest/stable
+## Development
 
-## Generate translation POT
- Folio uses POT/PO files for it's translations, the POT file defines all the strings that are used by Folio.
+| What | How |
+|---|---|
+| Build and install the Flatpak | `./build.flatpak.sh` |
+| Automated end-to-end test (drives the real app) | `tools/selftest.sh <output-dir>`: prints `PASS`/`FAIL` and saves screenshots. Close Dev Notes first. |
+| Regenerate the README screenshots | `tools/screenshots.sh`: uses sample notes in a temporary folder; your notes are not touched. |
+| Update the embedded draw.io | `tools/update-drawio.sh <version> <sha256>`: downloads `draw.war` and copies the trimmed app into `web/drawio` |
+| Rebuild the embedded Excalidraw | `tools/build-excalidraw.sh`: `npm ci` + Vite, output in `web/excalidraw/app` (needs Node.js; only when changing `web/excalidraw/src`) |
 
- Before generating the POT file you must have already run meson for the first time and have run a local build.
+Code map:
 
- To generate the POT file:
- - change into the PO directory
- - run `./generate-POT-file.sh`
+- `src/ui/edit_view/`: editor, preview panel and the note ↔ drawing flow.
+- `src/ui/diagram/`: the draw.io/Excalidraw editor window.
+- `src/mermaid/`: preview page and draw.io host page.
+- `web/`: the embedded editors.
 
-## FAQ
+Plans and decisions are in [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/PLANO-DIAGRAMAS.md](docs/PLANO-DIAGRAMAS.md), both in Portuguese.
 
-### How to link to other notes
-Folio supports linking to other notes via the standard markdown link syntax, with the url being a relative path to another note.  For example, if you want to link to a note called "My big list of links" in the same notebook, then any of the following will work:
+Internal class names stay `Folio.*`, to make merging from upstream easier.
 
-- `[my link](file://./My big list of links)`
-- `[my link](./My big list of links)`
-- `[my link](./My big list of links.md)`
+## Credits and licenses
 
-If you want to link to another notebook called "Junk links", you can use any of the following formats:
+- Dev Notes is licensed under **GPL-3.0-or-later**, like Folio. See [COPYING](COPYING).
+- Based on [Folio](https://github.com/toolstack/Folio) by Greg Ross and contributors, itself a fork of [Paper](https://gitlab.com/posidon_software/paper) by Zagura.
+- Embedded components:
+  - [draw.io](https://github.com/jgraph/drawio): Apache-2.0, © JGraph Ltd;
+  - [Excalidraw](https://github.com/excalidraw/excalidraw): MIT;
+  - [Mermaid](https://github.com/mermaid-js/mermaid): MIT.
+- Details, versions and trademark notes: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-- `[my link](file://../Junk links/My big list of links)`
-- `[my link](../Junk links/My big list of links)`
-- `[my link](../Junk links/My big list of links.md)`
-
-### Integrating with Nextcloud Notes
-Nextcloud notes uses markdown files to store it's information in and has an API to access these, however Folio does not support the API, but can still integrate with Nextcloud notes.
-
-You have two options, either connect with WebDav and expose the notes directory as a filesystem or use the Nextcloud desktop client to synchronize the notes directory to your desktop.
-
-In either case you can then go into Folio's preferences and change the storage location to the Nextcloud Notes folder.  You might want to unhide the trash folder, otherwise you'll see a ".trash" folder in your Nextcloud Notes on other clients (unhiding renames it to "Trash").
-
-You may also want to change the trash folder's location to somewhere else on the file system to avoid synchronizing it back to Nextcloud.
-
-There are a few cavitates when using Folio with Nextcloud notes:
-
-- Folio will monitor the currently displayed note for any changes on the filesystem and reload it automatically if no changes have been made in Folio.  If a change has been made, Folio will prompt you to either reload the note or overwrite it.
-- Folio will also check if a note has been changed when you save it, once more prompting for what to do if it sees a change on the file system that Folio did not make itself.
-- Folio will *not* monitor for new notes or notebooks at this time, issue #[58](https://github.com/toolstack/Folio/issues/58) is open to address this at some point in the future.
-- Folio only supports a single level of notebooks, so any Nextcloud notes that are store more than one level deep (aka in subfolders of subfolders) will not be displayed in Folio.  Issue #[11](https://github.com/toolstack/Folio/issues/11) is open to address this at some point in the future.
-
-### Why fork Paper?
-Unfortunately Paper is out of date and the developer does not have the time/interest to maintain it any more.
-
-### Ok, so what is Folio's main focus
-The primary focus of my fork is getting everything up to date and supported for the long term.
-
-A secondary focus is feature additions.  Some new features that have already been added are:
-- Better handling of escaped characters in code spans.
-- Reworking of the format bar to act more like use user expect, including toggling formatting and smarter formatting.
-- Control-click to open links in a browser.
-- Marking non-markdown formatted links and email addresses.
-- Fixed a ton of crashes caused by files without ending EOL markers.
-- Automatically insert formatting around current words instead of in the middle of them.
-
-You can see what's planned via the [issue tracker at GitHub](https://github.com/toolstack/Folio/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement).
-
-### So what isn't planned
-Folio is not a replacement for applications like OneNote or other advanced note taking apps, as such, there are some features that will never be added to Folio, like:
-
-- Image markup
-- Handwriting support
-- MathML
-- PDF or other document type embedding
-
-Basically anything that tries to make Folio into something other than a markdown editor.
-
-Of course if someone created a PR that added one or more of those things, I'd be open to reviewing it and see if the implementation fits well or not.
-
-### Using Folio with cloud storage providers
-You can use Folio with cloud storage providers like Google Drive, however there are a few things to keep in mind:
-
-- Cloud services are slower than local storage, large notebook/note collections may be slow to load on startup.
-- Detection of changes to notes may be impacted, as cloud providers may not indicate a file change on the server in a way that Folio will detect.
-
-#### Google Drive Integration with GNOME
-- Google Drive's integration in GNOME does not use display names on disk, but instead file hashes, so when selecting the notes folder you will see the display names, but after selecting the folder the hash values will be displayed in the file location box on the preferences screen.  Display names will be used in the notebook and notes list.
-- Performance may be impacted as the display names must be retrieved from the cloud, which is of course slow in comparison to local file names.
-
-#### Nextcloud Integration with GNOME
-- GNOME's integration with Nextcloud is effectively a WebDAV connection so all data is keep in the cloud.  This may impact performance.
-
-#### Non GNOME Integrated Cloud Providers
-Cloud providers that do not integrate directly with GNOME or have alternatives to GNOME's integration (like Nextcloud) should work and may not have the above mentioned issues.
-
-In general, if your cloud provider has a sync client, that copies your data to your local disk and keeps it up to date, you will have a better experience with Folio than a client that tries to use the cloud directly.
+Dev Notes is not affiliated with, or endorsed by, the Folio, draw.io/JGraph, Excalidraw or Mermaid projects.

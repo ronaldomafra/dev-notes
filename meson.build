@@ -1,7 +1,7 @@
 project(
   'io.github.ronaldomafra.DevNotes',
   ['c', 'vala'],
-  version: '26.01',
+  version: '1.0.0',
   meson_version: '>= 0.59.4',
   default_options: [
     'warning_level=2',

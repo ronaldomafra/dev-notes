@@ -182,13 +182,18 @@ public class Folio.Application : Adw.Application {
 		GLib.Timeout.add_once (100, on_default_width_changed);
 
 		var selftest_dir = Environment.get_variable ("DEVNOTES_SELFTEST");
-		if (selftest_dir != null && selftest == null) {
+		var docshots_dir = Environment.get_variable ("DEVNOTES_DOCSHOTS");
+		if (selftest_dir != null && docshots_dir != null && docshots == null) {
+			docshots = new DocShots (main_window, selftest_dir, docshots_dir);
+			docshots.run.begin ();
+		} else if (selftest_dir != null && selftest == null) {
 			selftest = new SelfTest (main_window, selftest_dir);
 			selftest.run.begin ();
 		}
 	}
 
 	private SelfTest? selftest = null;
+	private DocShots? docshots = null;
 
 	private void execute_temp_command () {
 		if (temp_command == null) return;
@@ -213,8 +218,15 @@ public class Folio.Application : Adw.Application {
 		var about = new Adw.AboutDialog ();
 		about.application_icon = Config.APP_ID;
 		about.application_name = "Dev Notes";
-		about.comments = "Fork of Folio (https://github.com/toolstack/Folio)";
-		about.developers = {"Greg Ross <greg@toolstack.com>", "Zagura"};
+		about.comments = _("Markdown notes for developers, with diagrams and drawings.\nBased on Folio.");
+		about.developer_name = "Ronaldo Mafra";
+		about.developers = {"Ronaldo Mafra https://github.com/ronaldomafra"};
+		about.add_credit_section (_("Based on Folio by"), {"Greg Ross https://github.com/toolstack/Folio", "Zagura"});
+		about.add_credit_section (_("Embedded editors"), {
+			"draw.io (Apache-2.0) https://github.com/jgraph/drawio",
+			"Excalidraw (MIT) https://github.com/excalidraw/excalidraw",
+			"Mermaid (MIT) https://github.com/mermaid-js/mermaid",
+		});
 		about.translator_credits = """
 Albano Battistella
 Amereyeu
@@ -249,22 +261,15 @@ Sunniva Løvstad
 		about.license_type = Gtk.License.GPL_3_0;
 		about.version = Config.VERSION;
 		about.website = "https://github.com/ronaldomafra/dev-notes";
+		about.release_notes_version = "1.0.0";
 		about.set_release_notes ("""
-        <p>Changes:</p>
+        <p>First release of Dev Notes (based on Folio 26.01):</p>
         <ul>
-		  <li>Added ellipses to long note titles (thanks @diegopvlk).</li>
-		  <li>Added option for wrapping long note titles (thanks @lawmurry).</li>
-		  <li>Add option to set auto-save interval.</li>
-          <li>Fixed matching lists with more than single digits.</li>
-		  <li>Fixed several memory leaks (thanks @lawmurray).</li>
-		  <li>Fixed edge case with desktop files (thanks @lawmurray).</li>
-		  <li>Fixed required newline at end of file (thanks @lawmurry).</li>
-		  <li>Fixed issue with renaming a note with popup.</li>
-		  <li>Fixed scroll issue when switching from longer to shorter notes (thanks @lawmurry).</li>
-		  <li>Converted indents to margins to fix formatting issues.</li>
-		  <li>Use system default fonts for initial setup.</li>
-		  <li>Updated translations, thanks to all the translators!</li>
-          <li>Moved to Gnome 50 (thanks @yakushabb).</li>
+          <li>Folders in notebooks and external notebooks.</li>
+          <li>Notebook overview canvas.</li>
+          <li>Live Mermaid preview.</li>
+          <li>Embedded draw.io and Excalidraw editors, offline.</li>
+          <li>More formatting, floating toolbar, text width in the editor.</li>
         </ul>
 """
 		);

@@ -209,6 +209,13 @@ async function devnotesUpdate(data) {
       if (item.src) {
         el.querySelector(".content").innerHTML = "";
         const img = document.createElement("img");
+        // WebKit draws the text of an SVG with embedded fonts (Excalidraw)
+        // only from the second decode on: load it once more.
+        img.addEventListener("load", () => {
+          if (img.dataset.reloaded) return;
+          img.dataset.reloaded = "1";
+          setTimeout(() => { const src = img.src; img.src = ""; img.src = src; }, 150);
+        });
         img.src = item.src;
         img.alt = item.name;
         el.querySelector(".content").appendChild(img);

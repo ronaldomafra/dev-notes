@@ -146,6 +146,15 @@ Pedido: mostrar pastas e notas como cards quando nenhuma nota está aberta (refe
 - [x] Botão "Visão geral" no cabeçalho da nota (Ctrl+Shift+G); opção em Preferências
 - [x] Lista lateral: na árvore de pastas a nota ocupa uma linha (ícone, nome menor, data à direita)
 
+## 10. Publicação para a comunidade (2026-12-14)
+Pedido: deixar o projeto limpo e claro, com README e imagens de instruções de uso (divulgação no LinkedIn depois).
+- [x] README em inglês (`README.md`) e português (`README.pt-BR.md`) com recursos, instalação, uso passo a passo e créditos
+- [x] Capturas geradas pelo próprio app: `tools/screenshots.sh` (`src/docshots.vala`, notas de exemplo numa pasta temporária) → `docs/images/`
+- [x] Metainfo (resumo, descrição, capturas, release 1.0.0, URLs do GitHub), `.desktop`, "About Dev Notes" com créditos ao Folio/Paper e aos editores embutidos
+- [x] `THIRD_PARTY_NOTICES.md` (licenças de draw.io, Excalidraw, Mermaid e Folio)
+- [x] Excalidraw: textos de um desenho reaberto usavam fonte reserva → carrega as fontes e redesenha; no painel, SVG com fonte embutida é decodificado 2× (o WebKit só desenha o texto na segunda)
+- [x] Removido o que veio do Folio e não é usado: `AppImage/`, `snap/`, `.gitlab-ci.yml`, `.github/workflows/snap-builder.yml`, `meta/` (capturas antigas), `web/excalidraw/dist/` (build velho, já no `.gitignore`)
+
 ## Testes
 - `tools/selftest.sh [pasta]` roda o app instalado em modo de autoteste (`src/selftest.vala`): pasta temporária, configurações em memória, sem tocar nas notas reais. Exercita pastas, notas em pastas, mover nota, Mermaid (renderização, erro, clique → código, liga/desliga), notebook externo e recarga por mudança externa; salva capturas em `<pasta>/shots`. Feche o Dev Notes antes de rodar.
 
