@@ -1,169 +1,171 @@
 # <img src="data/icons/hicolor/scalable/apps/io.github.ronaldomafra.DevNotes.svg" height="56" align="top"/> Dev Notes
 
-**Markdown notes for developers on GNOME, with diagrams and free drawing that work fully offline.**
+**Notas em Markdown para quem desenvolve, no GNOME, com diagramas e desenho livre que funcionam totalmente offline.**
 
-Dev Notes is a fork of [Folio](https://github.com/toolstack/Folio). It keeps Folio's clean, almost WYSIWYG Markdown editor and adds what I missed while coding: folders, Mermaid diagrams, an embedded **draw.io** editor, an embedded **Excalidraw** whiteboard, a notebook overview, and notebooks that point to any folder on disk, such as a project's `docs/`.
+O Dev Notes é um fork do [Folio](https://github.com/toolstack/Folio). Ele mantém o editor de Markdown limpo, quase WYSIWYG, do Folio e acrescenta o que me faltava no dia a dia de código: pastas, diagramas Mermaid, um editor **draw.io** embutido, um quadro branco **Excalidraw** embutido, uma visão geral do notebook e notebooks que apontam para qualquer pasta do disco, como o `docs/` de um projeto.
 
-Notes stay as plain `.md` files and drawings as `.svg` files next to them, so git, VS Code, Obsidian and GitHub can all read them.
+As notas continuam sendo arquivos `.md` comuns, e os desenhos, arquivos `.svg` ao lado delas. Git, VS Code, Obsidian e GitHub leem tudo.
 
-🇧🇷 [Leia em português](README.pt-BR.md)
+🇺🇸 [Read in English](README.en.md)
 
-![Dev Notes: a note with its Mermaid diagram](docs/images/01-main.png)
+![Dev Notes: uma nota com seu diagrama Mermaid](docs/images/01-main.png)
 
-## Features
+## Recursos
 
-- **Markdown editor**:
-  - almost WYSIWYG;
-  - headings, bold, italic, strike-through, highlight, links, code, lists, checklists, quotes, code blocks, tables and images.
-- **Floating toolbar**:
-  - drag it anywhere, or dock it to any side of the editor;
-  - text width and margins are set right from the toolbar.
-- **Folders** inside notebooks, shown as a tree. Notes can be dragged between folders.
-- **Notebook overview**: cards for folders and notes that you can arrange freely, with a preview when you hover over a card.
-- **Mermaid**: ` ```mermaid ` blocks are drawn live in a side panel as you type, and each diagram can be exported as SVG.
-- **draw.io editor (embedded)**:
-  - turn a Mermaid diagram into a draw.io diagram, or start a new one;
-  - move shapes, connect them, then annotate with the pencil, loose text and sticky notes.
-- **Excalidraw whiteboard (embedded)**: hand-drawn sketches and free drawing.
-- **Drawings stay in the note**:
-  - each drawing is saved as `assets/<note>-….drawio.svg` or `….excalidraw.svg` and linked in the note with `![…](…)`;
-  - it shows up in the note's preview panel, and a click on **Edit** opens it again;
-  - the file is a normal SVG that still holds the editable drawing.
-- **Notebooks anywhere on disk**: point a notebook to an existing folder. Changes made by other programs are picked up automatically.
-- **Works offline**: draw.io, Excalidraw and Mermaid are bundled in the app, and the app has no network permission.
-- Runs **next to Folio**: separate app ID, settings and notes folder.
+- **Editor de Markdown**:
+  - quase WYSIWYG;
+  - títulos, negrito, itálico, tachado, destaque, links, código, listas, checklists, citações, blocos de código, tabelas e imagens.
+- **Barra de ferramentas flutuante**:
+  - arraste para onde quiser, ou fixe em qualquer lado do editor;
+  - largura do texto e margens ajustadas na própria barra.
+- **Pastas** dentro dos notebooks, em árvore. As notas podem ser arrastadas entre pastas.
+- **Visão geral do notebook**: cartões de pastas e notas que você organiza livremente, com prévia ao passar o mouse.
+- **Mermaid**: blocos ` ```mermaid ` são desenhados ao vivo num painel lateral enquanto você digita, e cada diagrama pode ser exportado em SVG.
+- **Editor draw.io (embutido)**:
+  - transforme um diagrama Mermaid em diagrama draw.io, ou comece um novo;
+  - mova formas, ligue-as e depois anote com lápis, texto solto e post-its.
+- **Quadro branco Excalidraw (embutido)**: esboços com traço de mão e desenho livre.
+- **Os desenhos ficam na nota**:
+  - cada desenho é salvo como `assets/<nota>-….drawio.svg` ou `….excalidraw.svg` e entra na nota como link `![…](…)`;
+  - ele aparece no painel de prévia da nota, e um clique em **Edit** abre de novo;
+  - o arquivo é um SVG normal que guarda o desenho editável.
+- **Notebooks em qualquer pasta**: aponte um notebook para uma pasta que já existe. Mudanças feitas por outros programas aparecem sozinhas.
+- **Funciona offline**: draw.io, Excalidraw e Mermaid vêm dentro do app, e o app não tem permissão de rede.
+- Roda **ao lado do Folio**: ID, configurações e pasta de notas separados.
 
-## Installing
+## Instalação
 
-Dev Notes is not on Flathub yet. Build and install it locally with Flatpak:
+O Dev Notes ainda não está no Flathub. Compile e instale localmente com Flatpak:
 
 ```bash
-# Once: Flatpak tools and the GNOME 50 SDK
-sudo apt install flatpak flatpak-builder        # or your distribution's equivalent
+# Uma vez: ferramentas Flatpak e o SDK do GNOME 50
+sudo apt install flatpak flatpak-builder        # ou o equivalente da sua distribuição
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user flathub org.gnome.Sdk//50 org.gnome.Platform//50
 
-# Build and install (user install)
+# Compilar e instalar (instalação do usuário)
 git clone https://github.com/ronaldomafra/dev-notes.git
 cd dev-notes
 ./build.flatpak.sh
 
-# Run
+# Executar
 flatpak run io.github.ronaldomafra.DevNotes
 ```
 
-Published releases also come with a `DevNotes.flatpak` bundle (built by the GitHub workflow). Install it with `flatpak install --user DevNotes.flatpak`.
+As versões publicadas também trazem um pacote `DevNotes.flatpak`, gerado pelo workflow do GitHub. Para instalar: `flatpak install --user DevNotes.flatpak`.
 
-Notes are stored in `~/.var/app/io.github.ronaldomafra.DevNotes/data`. To change that, go to **Preferences → Notes Storage Location**, or point each notebook to its own folder.
+As notas ficam em `~/.var/app/io.github.ronaldomafra.DevNotes/data`. Para mudar, use **Preferences → Notes Storage Location**, ou aponte cada notebook para a sua própria pasta.
 
-## How to use
+## Como usar
 
-### 1. Notebooks, folders and notes
+> A interface está em inglês; os nomes dos botões e menus aparecem aqui como no app.
 
-- **Notebooks** are in the narrow column on the left. Create one with the menu (☰) → **New Notebook** (`Ctrl+Shift+N`).
-  - In the **Location** field, pick an existing folder (for example `~/projects/my-app/docs`) to edit the files that are already there.
-- **Folders**: the folder button at the top of the list (`Ctrl+Alt+N`).
-- **Notes**: `+` (`Ctrl+N`). A new note goes into the selected folder.
-- To move a note, drag it onto a folder, or use **Move to Folder…** in its menu.
+### 1. Notebooks, pastas e notas
 
-### 2. Writing
+- Os **notebooks** ficam na coluna estreita à esquerda. Crie um pelo menu (☰) → **New Notebook** (`Ctrl+Shift+N`).
+  - No campo **Location**, escolha uma pasta que já existe (por exemplo `~/projetos/meu-app/docs`) para editar os arquivos que estão nela.
+- **Pastas**: botão de pasta no topo da lista (`Ctrl+Alt+N`).
+- **Notas**: `+` (`Ctrl+N`). A nota nova vai para a pasta selecionada.
+- Para mover uma nota, arraste-a sobre uma pasta, ou use **Move to Folder…** no menu dela.
 
-The toolbar floats over the editor:
+### 2. Escrevendo
 
-- drag it by its handle (⠿);
-- **Toolbar Position** docks it at the top, bottom, left or right, and sets its opacity;
-- **Text Width and Margins** (`↔`) sets the width of the text.
+A barra de ferramentas flutua sobre o editor:
 
-| Shortcut | Action | Shortcut | Action |
+- arraste pela alça (⠿);
+- **Toolbar Position** fixa a barra no topo, na base, à esquerda ou à direita, e ajusta a opacidade;
+- **Text Width and Margins** (`↔`) ajusta a largura do texto.
+
+| Atalho | Ação | Atalho | Ação |
 |---|---|---|---|
-| `Ctrl+B` | Bold | `Ctrl+Shift+L` | Bulleted list |
-| `Ctrl+I` | Italic | `Ctrl+Shift+O` | Numbered list |
-| `Ctrl+T` | Strike-through | `Ctrl+Shift+X` | Checklist |
-| `Ctrl+H` | Highlight | `Ctrl+Shift+Q` | Quote |
-| `Ctrl+K` | Link | `Ctrl+Shift+C` | Code block |
-| `Ctrl+Enter` | Horizontal rule | `Ctrl+Shift+T` | Table |
-| `Ctrl+F` | Search notes | `Ctrl+S` | Save |
-| `Ctrl+Shift+G` | Notebook overview | `F9` | Show or hide the sidebar |
+| `Ctrl+B` | Negrito | `Ctrl+Shift+L` | Lista com marcadores |
+| `Ctrl+I` | Itálico | `Ctrl+Shift+O` | Lista numerada |
+| `Ctrl+T` | Tachado | `Ctrl+Shift+X` | Checklist |
+| `Ctrl+H` | Destaque | `Ctrl+Shift+Q` | Citação |
+| `Ctrl+K` | Link | `Ctrl+Shift+C` | Bloco de código |
+| `Ctrl+Enter` | Linha horizontal | `Ctrl+Shift+T` | Tabela |
+| `Ctrl+F` | Buscar notas | `Ctrl+S` | Salvar |
+| `Ctrl+Shift+G` | Visão geral do notebook | `F9` | Mostrar ou ocultar a barra lateral |
 
-### 3. Mermaid diagrams
+### 3. Diagramas Mermaid
 
-Write a ` ```mermaid ` block, or use the toolbar's **Insert Mermaid Diagram** button. The **Diagram Preview** panel opens by itself and redraws the diagram as you type:
+Escreva um bloco ` ```mermaid `, ou use o botão **Insert Mermaid Diagram** da barra. O painel **Diagram Preview** abre sozinho e redesenha o diagrama enquanto você digita:
 
-- a syntax error is shown under the diagram, and the last valid drawing stays;
-- a click on the diagram moves the cursor to its code;
-- hover over a diagram to **Copy SVG** or **Save SVG…**.
+- um erro de sintaxe aparece embaixo do diagrama, e o último desenho válido continua na tela;
+- um clique no diagrama leva o cursor até o código dele;
+- passe o mouse sobre um diagrama para **Copy SVG** ou **Save SVG…**.
 
-### 4. Notebook overview
+### 4. Visão geral do notebook
 
-The grid button next to the sidebar button (`Ctrl+Shift+G`) shows the current notebook or folder as cards:
+O botão de grade ao lado do botão da barra lateral (`Ctrl+Shift+G`) mostra o notebook ou a pasta atual em cartões:
 
-- hover over a note to read it without opening it;
-- hover over a folder to see what is inside;
-- drag cards anywhere, like a desktop; drop a note on a folder card to move it there. **Arrange** (grid button or right-click on the background) sorts them by name or by last edit;
-- click to open.
+- passe o mouse sobre uma nota para ler sem abrir;
+- passe o mouse sobre uma pasta para ver o que tem dentro;
+- arraste os cartões para qualquer lugar, como numa área de trabalho; solte uma nota sobre o cartão de uma pasta para movê-la. **Arrange** (botão de grade ou clique direito no fundo) organiza por nome ou pela última edição;
+- clique para abrir.
 
-![Notebook overview with a note preview](docs/images/02-overview.png)
+![Visão geral do notebook com a prévia de uma nota](docs/images/02-overview.png)
 
-### 5. Editing a diagram with draw.io: shapes, pencil and notes
+### 5. Editando um diagrama no draw.io: formas, lápis e anotações
 
-Hover over a diagram in the preview panel and click **Edit**. The Mermaid diagram opens in draw.io, in its own window:
+Passe o mouse sobre um diagrama no painel de prévia e clique em **Edit**. O diagrama Mermaid abre no draw.io, numa janela própria:
 
-- move shapes, connect them, and add new ones from the shape library;
-- use the **pencil** (freehand) to circle things, write loose text, or add sticky notes;
-- the **Editor Appearance** menu in the header switches the draw.io layout: *Whiteboard* (the default), *Classic* (shape library) or *Hand-drawn sketch*;
-- **Save** (`Ctrl+S`) writes `assets/<note>-diagrama-N.drawio.svg`.
+- mova formas, ligue-as e acrescente novas pela biblioteca de formas;
+- use o **lápis** (mão livre) para circular coisas, escrever texto solto ou colar post-its;
+- o menu **Editor Appearance** no cabeçalho troca o layout do draw.io: *Whiteboard* (o padrão), *Classic* (biblioteca de formas) ou *Hand-drawn sketch*;
+- **Save** (`Ctrl+S`) grava `assets/<nota>-diagrama-N.drawio.svg`.
 
-![draw.io with a pencil circle, loose text and a sticky note](docs/images/03-drawio.png)
+![draw.io com um círculo a lápis, texto solto e um post-it](docs/images/03-drawio.png)
 
-After the first save, the note links to the drawing. The original Mermaid code stays below the link as a backup (` ```mermaid-original `), so you can still read it or reimport it. From now on the panel shows the drawing:
+Depois do primeiro salvamento, a nota passa a ter um link para o desenho. O código Mermaid original fica logo abaixo do link como backup (` ```mermaid-original `), para você ainda poder consultar ou reimportar. A partir daí o painel mostra o desenho:
 
-- **Edit** opens the drawing again;
-- **Reimport from Mermaid** replaces the drawing with the diagram from the backup code.
+- **Edit** abre o desenho de novo;
+- **Reimport from Mermaid** troca o desenho pelo diagrama do código de backup.
 
-![The note now shows the edited drawing](docs/images/04-note-with-drawing.png)
+![A nota agora mostra o desenho editado](docs/images/04-note-with-drawing.png)
 
-### 6. Drawings and new diagrams from the toolbar
+### 6. Desenhos e diagramas novos pela barra
 
-- **Insert draw.io Diagram** opens an empty draw.io diagram.
-- **Insert Drawing** opens an Excalidraw whiteboard for free drawing and hand-drawn sketches.
+- **Insert draw.io Diagram** abre um diagrama draw.io vazio.
+- **Insert Drawing** abre um quadro branco Excalidraw para desenho livre e esboços.
 
-When you save, the drawing goes to `assets/` and its link is placed where the cursor was. The app menu also has **New Diagram**, **New Drawing** and **Open Diagram or Drawing…**, for drawings that don't belong to a note.
+Ao salvar, o desenho vai para `assets/` e o link entra onde o cursor estava. O menu do app também tem **New Diagram**, **New Drawing** e **Open Diagram or Drawing…**, para desenhos que não pertencem a uma nota.
 
-![Excalidraw whiteboard](docs/images/05-excalidraw.png)
+![Quadro branco Excalidraw](docs/images/05-excalidraw.png)
 
-![A note with a draw.io diagram and an Excalidraw drawing](docs/images/06-note-with-drawings.png)
+![Uma nota com um diagrama draw.io e um desenho Excalidraw](docs/images/06-note-with-drawings.png)
 
-The files are ordinary SVGs. They show up in any Markdown viewer (GitHub included), and the editable drawing is saved inside the SVG.
+Os arquivos são SVGs comuns. Aparecem em qualquer visualizador de Markdown (o GitHub também), e o desenho editável fica salvo dentro do SVG.
 
-## Development
+## Desenvolvimento
 
-| What | How |
+| O quê | Como |
 |---|---|
-| Build and install the Flatpak | `./build.flatpak.sh` |
-| Automated end-to-end test (drives the real app) | `tools/selftest.sh <output-dir>`: prints `PASS`/`FAIL` and saves screenshots. Close Dev Notes first. |
-| Regenerate the README screenshots | `tools/screenshots.sh`: uses sample notes in a temporary folder; your notes are not touched. |
-| Update the embedded draw.io | `tools/update-drawio.sh <version> <sha256>`: downloads `draw.war` and copies the trimmed app into `web/drawio` |
-| Rebuild the embedded Excalidraw | `tools/build-excalidraw.sh`: `npm ci` + Vite, output in `web/excalidraw/app` (needs Node.js; only when changing `web/excalidraw/src`) |
+| Compilar e instalar o Flatpak | `./build.flatpak.sh` |
+| Teste automático de ponta a ponta (usa o app de verdade) | `tools/selftest.sh <pasta-de-saída>`: mostra `PASS`/`FAIL` e salva capturas. Feche o Dev Notes antes. |
+| Gerar de novo as capturas do README | `tools/screenshots.sh`: usa notas de exemplo numa pasta temporária; suas notas não são tocadas. |
+| Atualizar o draw.io embutido | `tools/update-drawio.sh <versão> <sha256>`: baixa o `draw.war` e copia a versão enxuta para `web/drawio` |
+| Recompilar o Excalidraw embutido | `tools/build-excalidraw.sh`: `npm ci` + Vite, saída em `web/excalidraw/app` (precisa de Node.js; só ao mudar `web/excalidraw/src`) |
 
-Code map:
+Mapa do código:
 
-- `src/ui/edit_view/`: editor, preview panel and the note ↔ drawing flow.
-- `src/ui/diagram/`: the draw.io/Excalidraw editor window.
-- `src/mermaid/`: preview page and draw.io host page.
-- `web/`: the embedded editors.
+- `src/ui/edit_view/`: editor, painel de prévia e o fluxo nota ↔ desenho.
+- `src/ui/diagram/`: a janela do editor draw.io/Excalidraw.
+- `src/mermaid/`: página de prévia e página que hospeda o draw.io.
+- `web/`: os editores embutidos.
 
-Plans and decisions are in [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/PLANO-DIAGRAMAS.md](docs/PLANO-DIAGRAMAS.md), both in Portuguese.
+Planos e decisões estão em [docs/BACKLOG.md](docs/BACKLOG.md) e [docs/PLANO-DIAGRAMAS.md](docs/PLANO-DIAGRAMAS.md).
 
-Internal class names stay `Folio.*`, to make merging from upstream easier.
+Os nomes internos de classe continuam `Folio.*`, para facilitar trazer mudanças do projeto original.
 
-## Credits and licenses
+## Créditos e licenças
 
-- Dev Notes is licensed under **GPL-3.0-or-later**, like Folio. See [COPYING](COPYING).
-- Based on [Folio](https://github.com/toolstack/Folio) by Greg Ross and contributors, itself a fork of [Paper](https://gitlab.com/posidon_software/paper) by Zagura.
-- Embedded components:
+- O Dev Notes é licenciado sob **GPL-3.0-or-later**, como o Folio. Veja [COPYING](COPYING).
+- Baseado no [Folio](https://github.com/toolstack/Folio), de Greg Ross e colaboradores, que por sua vez é um fork do [Paper](https://gitlab.com/posidon_software/paper), de Zagura.
+- Componentes embutidos:
   - [draw.io](https://github.com/jgraph/drawio): Apache-2.0, © JGraph Ltd;
   - [Excalidraw](https://github.com/excalidraw/excalidraw): MIT;
   - [Mermaid](https://github.com/mermaid-js/mermaid): MIT.
-- Details, versions and trademark notes: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Detalhes, versões e avisos de marca: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Dev Notes is not affiliated with, or endorsed by, the Folio, draw.io/JGraph, Excalidraw or Mermaid projects.
+O Dev Notes não é afiliado nem endossado pelos projetos Folio, draw.io/JGraph, Excalidraw ou Mermaid.

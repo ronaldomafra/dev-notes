@@ -148,7 +148,7 @@ Pedido: mostrar pastas e notas como cards quando nenhuma nota está aberta (refe
 
 ## 10. Publicação para a comunidade (2026-12-14)
 Pedido: deixar o projeto limpo e claro, com README e imagens de instruções de uso (divulgação no LinkedIn depois).
-- [x] README em inglês (`README.md`) e português (`README.pt-BR.md`) com recursos, instalação, uso passo a passo e créditos
+- [x] README em português do Brasil (`README.md`, o que o GitHub mostra) e em inglês (`README.en.md`) com recursos, instalação, uso passo a passo e créditos
 - [x] Capturas geradas pelo próprio app: `tools/screenshots.sh` (`src/docshots.vala`, notas de exemplo numa pasta temporária) → `docs/images/`
 - [x] Metainfo (resumo, descrição, capturas, release 1.0.0, URLs do GitHub), `.desktop`, "About Dev Notes" com créditos ao Folio/Paper e aos editores embutidos
 - [x] `THIRD_PARTY_NOTICES.md` (licenças de draw.io, Excalidraw, Mermaid e Folio)
