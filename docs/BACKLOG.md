@@ -155,6 +155,12 @@ Pedido: deixar o projeto limpo e claro, com README e imagens de instruções de 
 - [x] Excalidraw: textos de um desenho reaberto usavam fonte reserva → carrega as fontes e redesenha; no painel, SVG com fonte embutida é decodificado 2× (o WebKit só desenha o texto na segunda)
 - [x] Removido o que veio do Folio e não é usado: `AppImage/`, `snap/`, `.gitlab-ci.yml`, `.github/workflows/snap-builder.yml`, `meta/` (capturas antigas), `web/excalidraw/dist/` (build velho, já no `.gitignore`)
 
+## 11. Servidor MCP para agentes (Codex, Claude Code) — planejamento (2026-12-14)
+Pedido: um MCP para ajudar a criar notas e importar notas de projetos, usando as ferramentas do app (nota, Mermaid, draw.io); apontar uma pasta e listar pastas, subpastas e arquivos de texto com filtro de tipo (padrão `.md` e `.txt`); criar um notebook e importar a pasta para ele **sem escrever na pasta de origem**.
+- [x] Plano em [PLANO-MCP.md](PLANO-MCP.md), com as decisões do usuário (§7): `.txt` mantido; externos só leitura (escrita com permissão); pasta trazida para um notebook = **pasta vinculada sem cópia**; apagar livre no próprio Dev Notes (lixeira) e com permissão em externos/vinculadas; executável dentro do Flatpak
+- [ ] Fase 0 (prova) — aguardando ordem para começar
+- [ ] Fase 1 notas · Fase 2 pastas vinculadas no app · Fase 3 vincular e permissões pelo MCP · Fase 4 draw.io
+
 ## Testes
 - `tools/selftest.sh [pasta]` roda o app instalado em modo de autoteste (`src/selftest.vala`): pasta temporária, configurações em memória, sem tocar nas notas reais. Exercita pastas, notas em pastas, mover nota, Mermaid (renderização, erro, clique → código, liga/desliga), notebook externo e recarga por mudança externa; salva capturas em `<pasta>/shots`. Feche o Dev Notes antes de rodar.
 
