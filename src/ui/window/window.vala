@@ -16,7 +16,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-[GtkTemplate (ui = "/com/toolstack/Folio/window.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/window.ui")]
 public class Folio.Window : Adw.ApplicationWindow {
 
 	public bool cheatsheet_enabled { get; set; }
@@ -41,6 +41,7 @@ public class Folio.Window : Adw.ApplicationWindow {
 	[GtkChild] unowned Adw.HeaderBar headerbar_sidebar;
 
 	[GtkChild] unowned Gtk.Button button_create_note;
+	[GtkChild] unowned Gtk.Button button_create_folder;
 	[GtkChild] unowned Gtk.Button button_empty_trash;
 	[GtkChild] unowned Gtk.MenuButton button_more_menu;
 	[GtkChild] unowned Gtk.Button button_open_in_notebook;
@@ -54,11 +55,17 @@ public class Folio.Window : Adw.ApplicationWindow {
 	[GtkChild] unowned Gtk.Revealer headerbar_edit_view_revealer;
 
 	[GtkChild] unowned EditView edit_view;
+	public EditView editor { get { return edit_view; } }
 	[GtkChild] unowned Gtk.ToggleButton toggle_sidebar;
 	[GtkChild] unowned Gtk.Box text_view_empty_notebook;
 	[GtkChild] unowned Gtk.Box external_file_type_notebook;
 	[GtkChild] unowned Gtk.Box text_view_empty_trash;
 	[GtkChild] unowned Gtk.Box text_view_no_notebook;
+	[GtkChild] unowned Gtk.Box overview_container;
+	[GtkChild] unowned Gtk.Button button_overview;
+
+	public NotebookOverview? overview = null;
+	private Settings overview_settings;
 	[GtkChild] unowned Gtk.PopoverMenu more_popover;
 
 	[GtkChild] unowned Adw.ToastOverlay toast_overlay;
@@ -90,6 +97,16 @@ public class Folio.Window : Adw.ApplicationWindow {
 		{ "insert-link", on_insert_link },
 		{ "insert-code-span", on_insert_code_span },
 		{ "insert-horizontal-rule", on_insert_horizontal_rule },
+		{ "format-bullet-list", on_format_bullet_list },
+		{ "format-numbered-list", on_format_numbered_list },
+		{ "format-checklist", on_format_checklist },
+		{ "format-quote", on_format_quote },
+		{ "insert-code-block", on_insert_code_block },
+		{ "insert-table", on_insert_table },
+		{ "insert-image", on_insert_image },
+		{ "insert-mermaid", on_insert_mermaid },
+		{ "insert-drawio", on_insert_drawio },
+		{ "insert-drawing", on_insert_drawing },
 
 		{ "toggle-sidebar", toggle_sidebar_visibility_action },
 		{ "search-notes", toggle_search },
@@ -105,6 +122,7 @@ public class Folio.Window : Adw.ApplicationWindow {
 		window_model.present_dialog.connect (on_present_dialog);
 		window_model.navigate_to_notes.connect (navigate_to_notes);
 		window_model.notify["notes-model"].connect (on_window_model_notes_model_change);
+		window_model.notify["current-folder"].connect (update_notebook_subtitle);
 		window_model.set_notebook (null);
 
 		add_action_entries (ACTIONS, this);
@@ -115,7 +133,7 @@ public class Folio.Window : Adw.ApplicationWindow {
 
 		close_request.connect (on_close_request);
 
-		Gtk.IconTheme.get_for_display (display).add_resource_path ("/com/toolstack/Folio/graphics/");
+		Gtk.IconTheme.get_for_display (display).add_resource_path ("/io/github/ronaldomafra/DevNotes/graphics/");
 
 		set_text_view_state (TextViewState.NO_NOTEBOOK);
 
@@ -136,11 +154,19 @@ public class Folio.Window : Adw.ApplicationWindow {
 	public Window (Application app) {
 		Object (
 			application: app,
-			title: "Folio",
+			title: Strings.APP_NAME,
 			icon_name: Config.APP_ID
 		);
 
 		this.app = app;
+
+		overview = new NotebookOverview (this);
+		overview_container.append (overview);
+		overview_settings = new Settings (Config.APP_ID);
+		overview_settings.changed["notebook-overview"].connect (update_empty_view);
+		window_model.notify["current-folder"].connect (() => {
+			if (overview_container.visible) overview.queue_refresh ();
+		});
 
 		app.style_manager.notify["dark"].connect (on_style_manager_dark_applied);
 		edit_view.on_dark_changed (app.style_manager.dark);
@@ -174,6 +200,7 @@ public class Folio.Window : Adw.ApplicationWindow {
 		edit_view.toolbar.notify["compacted"].connect (update_cheatsheet_visibility);
 		update_cheatsheet_visibility ();
 		notebooks_bar.init (this);
+		setup_notes_list_background ();
 
 		notify["show-line-numbers"].connect (update_show_line_numbers);
 		notify["show-all-notes"].connect (update_show_all_notes);
@@ -227,10 +254,55 @@ public class Folio.Window : Adw.ApplicationWindow {
 	}
 
 	private void on_window_model_notes_model_change () {
+		// Rebuilding the list in place (notes/folders changed) keeps the
+		// scroll position; switching notebooks starts at the top.
+		var keep = window_model.keep_scroll;
+		var scroll = notebook_notes_list_scroller.vadjustment.value;
 		notebook_notes_list.model = window_model.notes_model;
+		if (keep) {
+			Idle.add (() => {
+				notebook_notes_list_scroller.vadjustment.value = scroll;
+				return Source.REMOVE;
+			});
+		}
 		if (window_model.state == WindowModel.State.TRASH) {
 			window_model.notes_model.items_changed.connect (on_window_model_notes_model_items_changed);
 		}
+		// Notes or folders changed: the overview (or the empty page) follows.
+		update_empty_view ();
+	}
+
+	// With no note open, shows the overview or the empty page again.
+	private void update_empty_view () {
+		if (window_model.note != null || window_model.state != WindowModel.State.NOTEBOOK) return;
+		set_text_view_state (TextViewState.EMPTY_NOTEBOOK);
+	}
+
+	private bool should_show_overview () {
+		if (overview == null || window_model.state != WindowModel.State.NOTEBOOK) return false;
+		if (!overview_settings.get_boolean ("notebook-overview")) return false;
+		var nb = window_model.notebook;
+		if (nb == null) return false;
+		nb.load ();
+		return nb.folders.size > 0 || (nb.loaded_notes != null && nb.loaded_notes.size > 0);
+	}
+
+	// Closes the open note and shows the overview of its folder.
+	public void show_overview () {
+		if (window_model.state != WindowModel.State.NOTEBOOK || window_model.notebook == null) return;
+		if (window_model.note != null) {
+			save_current_note ();
+			window_model.select_note (null);
+		} else {
+			update_empty_view ();
+		}
+		navigate_to_edit_view ();
+	}
+
+	public void request_rename_note (Note note) {
+		ask_name (_("Rename Note"), null, note.file_name, Strings.RENAME, (name) => {
+			try_rename_note (note, name);
+		});
 	}
 
 	private void on_window_model_notes_model_items_changed  () {
@@ -434,12 +506,17 @@ public class Folio.Window : Adw.ApplicationWindow {
 	public void update_note_sort_order () {
 		var settings = new Settings (Config.APP_ID);
 		var notebook = window_model.notebook;
-		if (notebook != null && !is_sidebar_hidden ()) {
+		if (notebook != null) {
 			notebook.sort_notes (settings.get_int ("note-sort-order"));
-			notebook_notes_list.model = null;
-			notebook_notes_list.model = window_model.notes_model;
-			window_model.open_note_in_notebook (window_model.note);
+			window_model.refresh_notes_view ();
 		}
+	}
+
+	// After a save only time-based sort orders change.
+	public void on_note_saved () {
+		var settings = new Settings (Config.APP_ID);
+		var order = settings.get_int ("note-sort-order");
+		if (order == 0 || order == 1) update_note_sort_order ();
 	}
 
 	public void update_notebook_sort_order () {
@@ -459,6 +536,16 @@ public class Folio.Window : Adw.ApplicationWindow {
 	private void on_insert_link () { edit_view.insert_link (); }
 	private void on_insert_code_span () { edit_view.insert_code_span (); }
 	private void on_insert_horizontal_rule () { edit_view.insert_horizontal_rule (); }
+	private void on_format_bullet_list () { edit_view.format_bullet_list (); }
+	private void on_format_numbered_list () { edit_view.format_numbered_list (); }
+	private void on_format_checklist () { edit_view.format_checklist (); }
+	private void on_format_quote () { edit_view.format_quote (); }
+	private void on_insert_code_block () { edit_view.insert_code_block (); }
+	private void on_insert_table () { edit_view.insert_table (); }
+	private void on_insert_image () { edit_view.insert_image (); }
+	private void on_insert_mermaid () { edit_view.insert_mermaid (); }
+	private void on_insert_drawio () { edit_view.new_drawing_in_note (DiagramKind.DRAWIO); }
+	private void on_insert_drawing () { edit_view.new_drawing_in_note (DiagramKind.EXCALIDRAW); }
 
 	private void update_sidebar_scroll () {
 		var v = notebook_notes_list_scroller.vadjustment.value;
@@ -502,8 +589,15 @@ public class Folio.Window : Adw.ApplicationWindow {
 		note_subtitle.visible = show;
 	}
 
+	private void update_notebook_subtitle () {
+		if (window_model.state != WindowModel.State.NOTEBOOK) return;
+		var folder = window_model.current_folder;
+		notebook_title.subtitle = folder == "" ? null : folder;
+	}
+
 	private void on_update_state (WindowModel.State state, NoteContainer? container, bool is_note_clicked = false) {
 		button_create_note.visible = state == WindowModel.State.NOTEBOOK;
+		button_create_folder.visible = state == WindowModel.State.NOTEBOOK && container is LocalNotebook;
 		button_empty_trash.visible = state == WindowModel.State.TRASH;
 
 		var notebook = (container is Notebook) ? container as Notebook : null;
@@ -521,7 +615,13 @@ public class Folio.Window : Adw.ApplicationWindow {
 			factory.bind.connect (on_notebook_notes_list_factory_bind);
 			notebook_notes_list.factory = factory;
 
+			update_notebook_subtitle ();
 			navigate_to_notes ();
+
+			var lnb = container as LocalNotebook;
+			if (lnb != null && lnb.is_external && !lnb.available) {
+				toast (_("Folder “%s” not found. Edit the notebook to choose another location.").printf (lnb.path));
+			}
 		} else {
 			notebook_notes_list.factory = null;
 			notebook_title.title = null;
@@ -531,19 +631,16 @@ public class Folio.Window : Adw.ApplicationWindow {
 	}
 
 	private void on_notebook_notes_list_factory_setup (Object obj) {
-		var widget = new NoteCard ();
-		widget.window = this;
 		var li = obj as Gtk.ListItem;
 		if (li != null ) {
-			li.child = widget;
+			li.child = new SidebarItem (this);
 		}
 	}
 
 	private void on_notebook_notes_list_factory_bind (Object obj) {
 		var list_item = obj as Gtk.ListItem;
-		var widget = list_item.child as NoteCard;
-		var item = list_item.item as Note;
-		widget.note = item;
+		var widget = list_item.child as SidebarItem;
+		widget.bind (list_item.item);
 	}
 
 	private enum TextViewState {
@@ -551,10 +648,27 @@ public class Folio.Window : Adw.ApplicationWindow {
 		EMPTY_NOTEBOOK,
 		EMPTY_TRASH,
 		NO_NOTEBOOK,
-		EXTERNAL_FILE
+		EXTERNAL_FILE,
+		OVERVIEW
 	}
 
 	private void set_text_view_state (TextViewState state) {
+		if (state == TextViewState.EMPTY_NOTEBOOK && should_show_overview ()) state = TextViewState.OVERVIEW;
+		if (overview != null) {
+			var was_visible = overview_container.visible;
+			overview_container.visible = state == TextViewState.OVERVIEW;
+			if (state == TextViewState.OVERVIEW) {
+				note_title.label = _("%s · Overview").printf (window_model.notebook.name);
+				if (!was_visible) overview.refresh ();
+				else overview.queue_refresh ();
+			} else if (was_visible) {
+				overview.hide_preview ();
+				if (state != TextViewState.TEXT_VIEW) note_title.label = null;
+			}
+			button_overview.visible = state == TextViewState.TEXT_VIEW
+				&& window_model.state == WindowModel.State.NOTEBOOK
+				&& overview_settings.get_boolean ("notebook-overview");
+		}
 		text_view_empty_notebook.visible = state == TextViewState.EMPTY_NOTEBOOK;
 		text_view_empty_trash.visible = state == TextViewState.EMPTY_TRASH;
 		text_view_no_notebook.visible = state == TextViewState.NO_NOTEBOOK;
@@ -651,6 +765,22 @@ public class Folio.Window : Adw.ApplicationWindow {
 	public void request_delete_notebook (Notebook notebook) {
 		current_notebook = notebook;
 
+		if (notebook.is_external) {
+			var dialog = new Adw.AlertDialog (
+				_("Remove Notebook"),
+				_("Remove “%s” from Dev Notes?\n\nThe folder %s and its files will not be deleted.").printf (notebook.name, notebook.path)
+			);
+			dialog.add_response ("cancel", Strings.CANCEL);
+			dialog.add_response ("do", _("Remove"));
+			dialog.set_response_appearance ("do", Adw.ResponseAppearance.DESTRUCTIVE);
+			dialog.close_response = "cancel";
+			dialog.response.connect ((response) => {
+				if (response == "do") on_request_delete_notebook ();
+			});
+			dialog.present (this);
+			return;
+		}
+
 		show_confirmation_popup (
 			Strings.DELETE_NOTEBOOK,
 			Strings.DELETE_NOTEBOOK_CONFIRMATION.printf (notebook.name),
@@ -708,15 +838,8 @@ public class Folio.Window : Adw.ApplicationWindow {
 				window_model.change_note (note, name, extension, false);
 			}
 
-			// Since the note has changed, let's reselect both the notebook (in case of a rename)
-			// and the note itself so we get the right buffer and list names.
-			uint current_selected, current_notebook;
-			current_selected = window_model.notes_model.selected;
-			current_notebook = window_model.notebooks_model.selected;
-			window_model.select_note_at (-1);
-			window_model.select_notebook_at(-1);
-			window_model.select_notebook_at(current_notebook);
-			window_model.select_note_at (current_selected);
+			// Rebuild the list so the new name shows (and sorts) correctly.
+			window_model.refresh_notes_view ();
 
 			return true;
 		} catch (ProviderError e) {
@@ -732,30 +855,19 @@ public class Folio.Window : Adw.ApplicationWindow {
 
 	public void try_delete_note (Note note, bool is_trash = false) {
 		try {
+			var pos = window_model.find_position (note);
 			window_model.update_note (null, this);
-			//upon deletion of a note, we will select the next note DOWN the list (or none).
-			var idx = note.notebook.get_index_of (note);
 
 			note.notebook.delete_note (note);
+			window_model.refresh_notes_view ();
 
-			var item_count = note.notebook.get_n_items ();
-			Note? new_active_note = null;
-			if (item_count == 1 || idx == 0) { // selecting down, so first item or a list of 2 is the same.
-				new_active_note = (Note) note.notebook.get_item (0);
-			} else if (item_count > 1){
-				new_active_note = (Note) note.notebook.get_item (idx - 1);
+			// Select the next note DOWN the list (or the previous one).
+			var next = window_model.note_near (pos);
+			if (next != null) {
+				var i = window_model.find_position (next);
+				if (i >= 0) window_model.select_note_at (i);
+				window_model.update_note (next, this);
 			}
-
-			window_model.update_note (new_active_note, this);
-
-			//if we are removing the last item we need to select a different index.
-			//we really should be doing this somewhere else.
-			if (idx == item_count)
-				window_model.select_note_at (idx - 1);
-			else
-				window_model.select_note_at (idx);
-
-			window_model.update_selected_note ();
 
 			if (!is_trash) toast (Strings.NOTE_TRASHED.printf (note.name));
 		} catch (ProviderError e) {
@@ -763,6 +875,244 @@ public class Folio.Window : Adw.ApplicationWindow {
 				toast (Strings.COULDNT_DELETE_NOTE);
 			else
 				toast (Strings.UNKNOWN_ERROR);
+		}
+	}
+
+	/*
+	 * Folders
+	 */
+
+	public delegate void NameCallback (string name);
+
+	// Clicks on the empty part of the notes list: left click makes the
+	// notebook root the target for new items, right click offers to create
+	// a note or folder there.
+	private void setup_notes_list_background () {
+		var click = new Gtk.GestureClick () { button = 0 };
+		click.released.connect ((n, x, y) => {
+			if (is_on_list_row (x, y)) return;
+			if (window_model.state != WindowModel.State.NOTEBOOK) return;
+			window_model.select_root ();
+			if (click.get_current_button () == Gdk.BUTTON_SECONDARY) show_root_menu (x, y);
+		});
+		notebook_notes_list.add_controller (click);
+	}
+
+	private bool is_on_list_row (double x, double y) {
+		var w = notebook_notes_list.pick (x, y, Gtk.PickFlags.DEFAULT);
+		while (w != null && w != notebook_notes_list) {
+			if (w is SidebarItem) return true;
+			w = w.get_parent ();
+		}
+		return false;
+	}
+
+	private void show_root_menu (double x, double y) {
+		var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+		var new_note = new Gtk.Button () { child = new Gtk.Label (Strings.NEW_NOTE) { halign = Gtk.Align.START } };
+		var new_folder = new Gtk.Button () { child = new Gtk.Label (_("New Folder…")) { halign = Gtk.Align.START } };
+		foreach (var b in new Gtk.Button[] { new_note, new_folder }) {
+			b.add_css_class ("flat");
+			b.add_css_class ("modelbutton");
+			box.append (b);
+		}
+		var popover = new Gtk.Popover () { child = box, has_arrow = true, autohide = true };
+		popover.add_css_class ("custom-popover-menu");
+		popover.set_parent (notebook_notes_list);
+		popover.pointing_to = Gdk.Rectangle () { x = (int) x, y = (int) y, width = 1, height = 1 };
+		popover.closed.connect (() => popover.unparent ());
+		new_note.clicked.connect (() => { popover.popdown (); create_note_in_folder (""); });
+		new_folder.clicked.connect (() => { popover.popdown (); request_new_folder (""); });
+		popover.popup ();
+	}
+
+	// Asks for a name in a small dialog.
+	private void ask_name (string heading, string? body, string initial, string accept, owned NameCallback callback) {
+		var dialog = new Adw.AlertDialog (heading, body);
+		var entry = new Gtk.Entry () {
+			text = initial,
+			activates_default = true,
+		};
+		dialog.extra_child = entry;
+		dialog.add_response ("cancel", Strings.CANCEL);
+		dialog.add_response ("ok", accept);
+		dialog.set_response_appearance ("ok", Adw.ResponseAppearance.SUGGESTED);
+		dialog.default_response = "ok";
+		dialog.close_response = "cancel";
+		dialog.response.connect ((response) => {
+			if (response == "ok") callback (entry.text);
+		});
+		dialog.present (this);
+		entry.grab_focus ();
+	}
+
+	private bool check_folder_name (string name) {
+		if (name.contains ("/")) {
+			toast (_("Folder names cannot contain a “/”"));
+			return false;
+		}
+		if (!LocalNotebook.is_valid_folder_name (name)) {
+			toast (_("Invalid folder name"));
+			return false;
+		}
+		return true;
+	}
+
+	// Asks for the name and location of a new folder. `parent` is the
+	// preselected location ("" = notebook root).
+	public void request_new_folder (string parent = "") {
+		var nb = window_model.notebook as LocalNotebook;
+		if (nb == null) {
+			toast (Strings.CREATE_NOTEBOOK_BEFORE_CREATING_NOTE);
+			return;
+		}
+		var locations = new Gee.ArrayList<string> ();
+		locations.add ("");
+		locations.add_all (nb.folders);
+		var labels = new Gtk.StringList (null);
+		uint selected = 0;
+		for (int i = 0; i < locations.size; i++) {
+			labels.append (locations[i] == "" ? _("(Notebook root)") : locations[i]);
+			if (locations[i] == parent) selected = i;
+		}
+
+		var entry = new Gtk.Entry () {
+			activates_default = true,
+			placeholder_text = _("Folder Name"),
+		};
+		var location = new Gtk.DropDown (labels, null) { selected = selected };
+		var location_label = new Gtk.Label (_("Location")) { xalign = 0 };
+		location_label.add_css_class ("caption-heading");
+		location_label.add_css_class ("dim-label");
+		var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+		box.append (entry);
+		box.append (location_label);
+		box.append (location);
+
+		var dialog = new Adw.AlertDialog (_("New Folder"), null);
+		dialog.extra_child = box;
+		dialog.add_response ("cancel", Strings.CANCEL);
+		dialog.add_response ("ok", _("Create"));
+		dialog.set_response_appearance ("ok", Adw.ResponseAppearance.SUGGESTED);
+		dialog.default_response = "ok";
+		dialog.close_response = "cancel";
+		dialog.response.connect ((response) => {
+			if (response != "ok") return;
+			var i = (int) location.selected;
+			create_folder_from_ui (i >= 0 && i < locations.size ? locations[i] : "", entry.text);
+		});
+		dialog.present (this);
+		entry.grab_focus ();
+	}
+
+	public bool create_folder_from_ui (string parent, string name) {
+		if (!check_folder_name (name)) return false;
+		try {
+			window_model.create_folder (parent, name);
+			return true;
+		} catch (ProviderError e) {
+			if (e is ProviderError.ALREADY_EXISTS)
+				toast (_("Folder “%s” already exists").printf (name.strip ()));
+			else
+				toast (_("Could not create folder"));
+			return false;
+		}
+	}
+
+	public void request_rename_folder (NoteFolder folder) {
+		ask_name (_("Rename Folder"), null, folder.name, Strings.RENAME, (name) => {
+			if (!check_folder_name (name)) return;
+			try {
+				save_current_note ();
+				window_model.rename_folder (folder.rel_path, name);
+			} catch (ProviderError e) {
+				if (e is ProviderError.ALREADY_EXISTS)
+					toast (_("Folder “%s” already exists").printf (name.strip ()));
+				else
+					toast (_("Could not rename folder"));
+			}
+		});
+	}
+
+	public void request_delete_folder (NoteFolder folder) {
+		var lnb = folder.notebook as LocalNotebook;
+		var count = lnb != null ? lnb.count_notes_in (folder.rel_path) : 0;
+		var description = count == 0
+			? _("Move the folder “%s” to the trash?").printf (folder.rel_path)
+			: ngettext ("Move the folder “%s” and its %u note to the trash?",
+				"Move the folder “%s” and its %u notes to the trash?", count).printf (folder.rel_path, count);
+		var dialog = new Adw.AlertDialog (_("Delete Folder"), description);
+		dialog.add_response ("cancel", Strings.CANCEL);
+		dialog.add_response ("do", _("Move to Trash"));
+		dialog.set_response_appearance ("do", Adw.ResponseAppearance.DESTRUCTIVE);
+		dialog.close_response = "cancel";
+		dialog.response.connect ((response) => {
+			if (response != "do") return;
+			try {
+				window_model.delete_folder (folder.rel_path);
+				toast (Strings.NOTE_TRASHED.printf (folder.name));
+			} catch (ProviderError e) {
+				toast (_("Could not delete folder"));
+			}
+		});
+		dialog.present (this);
+	}
+
+	public void create_note_in_folder (string folder) {
+		window_model.current_folder = folder;
+		var app = get_application ();
+		if (app != null) app.activate_action ("new-note", null);
+	}
+
+	public void request_move_note_to_folder (Note note) {
+		var nb = note.notebook;
+		var root_label = _("(Notebook root)");
+		var paths = new Gee.ArrayList<string> ();
+		paths.add ("");
+		paths.add_all (nb.folders);
+		var labels = new Gtk.StringList (null);
+		uint selected = 0;
+		for (int i = 0; i < paths.size; i++) {
+			labels.append (paths[i] == "" ? root_label : paths[i]);
+			if (paths[i] == note.folder) selected = i;
+		}
+		var dropdown = new Gtk.DropDown (labels, null) { selected = selected };
+		var dialog = new Adw.AlertDialog (_("Move to Folder"), note.name);
+		dialog.extra_child = dropdown;
+		dialog.add_response ("cancel", Strings.CANCEL);
+		dialog.add_response ("move", Strings.MOVE);
+		dialog.set_response_appearance ("move", Adw.ResponseAppearance.SUGGESTED);
+		dialog.default_response = "move";
+		dialog.close_response = "cancel";
+		dialog.response.connect ((response) => {
+			if (response != "move") return;
+			var i = (int) dropdown.selected;
+			if (i < 0 || i >= paths.size) return;
+			try_move_note_to_folder (note, paths[i]);
+		});
+		dialog.present (this);
+	}
+
+	public void try_move_note_to_folder (Note note, string folder) {
+		if (note.folder == folder) return;
+		if (!(note.notebook is LocalNotebook)) return;
+		try {
+			if (window_model.note == note) save_current_note ();
+			window_model.move_note_to_folder (note, folder);
+		} catch (ProviderError e) {
+			if (e is ProviderError.ALREADY_EXISTS)
+				toast (Strings.NOTE_X_ALREADY_EXISTS.printf (note.name));
+			else
+				toast (Strings.COULDNT_CHANGE_NOTE);
+		}
+	}
+
+	public void open_folder (string path) {
+		var uri = File.new_for_path (path).get_uri ();
+		try {
+			AppInfo.launch_default_for_uri (uri, null);
+		} catch (Error e) {
+			toast (Strings.COULDNT_FIND_APP_TO_HANDLE_URIS);
 		}
 	}
 

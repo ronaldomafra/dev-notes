@@ -2,6 +2,7 @@ conf = configuration_data()
 conf.set('app_id', app_id)
 conf.set('version', version)
 conf.set('bindir', get_option('prefix') / get_option('bindir'))
+conf.set('schema_path', '/' + app_id.replace('.', '/'))
 
 service_file = configure_file(
   input: 'app.service.in',
@@ -86,7 +87,7 @@ install_data(
 compile_schemas = find_program('glib-compile-schemas', required: false)
 if compile_schemas.found()
   test('Validate schema file', compile_schemas,
-    args: ['--strict', '--dry-run', meson.current_source_dir()]
+    args: ['--strict', '--dry-run', meson.current_build_dir()]
   )
 endif
 

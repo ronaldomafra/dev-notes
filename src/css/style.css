@@ -260,7 +260,7 @@ headerbar.overlaid {
   outline: none;
 }
 
-.notebook-sidebar listview row > .note-card {
+.notebook-sidebar listview row > .sidebar-item {
   transition: background-color .2s, outline .1s, outline-offset .1s;
   outline: 3px solid transparent;
   outline-offset: 5px;
@@ -269,29 +269,59 @@ headerbar.overlaid {
   border-radius: 8px;
 }
 
-.notebook-sidebar listview row:hover:not(:selected):not(:active) > .note-card:not(.dragged) {
+.notebook-sidebar listview row:hover:not(:selected):not(:active) > .sidebar-item {
   transition: background-color .1s, outline .1s, outline-offset .1s;
   background-color: @hover_bg_color;
 }
 
-.notebook-sidebar listview row:active > .note-card:not(.dragged) {
+.notebook-sidebar listview row:active > .sidebar-item {
   transition: background-color .4s, outline .1s, outline-offset .1s;
   background-color: rgba(0, 0, 0, .12);
 }
 
-.notebook-sidebar listview row:selected > .note-card:not(.dragged) {
+.notebook-sidebar listview row:selected > .sidebar-item {
   transition:  background-color 0, outline .1s, outline-offset .1s;
   background-color: @selected_bg_color;
 }
 
-.notebook-sidebar listview row:focus-visible:not(:selected):not(:active):not(.dragged) > .note-card {
+.notebook-sidebar listview row:focus-visible:not(:selected):not(:active) > .sidebar-item {
   transition: background-color .2s, outline .2s, outline-offset .2s;
   outline: 2px solid alpha(@accent_color, .5);
   outline-offset: -1px;
 }
 
-.notebook-sidebar listview row > .dragged {
+.notebook-sidebar listview .note-card.dragged {
   background-color: shade(mix(@window_bg_color, #fff, 0.04), 1.4);
+}
+
+/* Folders in the notes tree */
+.notebook-sidebar listview row > .sidebar-item.folder,
+.notebook-sidebar listview row > .sidebar-item.compact {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* Notes in the folder tree: one line, same size as the folders */
+.note-card.compact .note-icon {
+  opacity: .7;
+}
+.note-card.compact > box > label:not(.caption) {
+  font-size: 0.95em;
+}
+
+.folder-row image {
+  opacity: .8;
+}
+
+.folder-row.drop-target {
+  outline: 2px dashed alpha(@accent_color, .7);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.notebook-sidebar listview row > .sidebar-item treeexpander expander {
+  min-width: 16px;
+  margin-right: 4px;
 }
 
 .note-card > box .edit {
@@ -355,15 +385,77 @@ headerbar.overlaid {
   background: @view_bg_color;
 }
 
-.bottom-toolbar {
-  background-color: @view_bg_color;
+/*
+ *
+ *   FORMATTING TOOLBAR (floating or docked)
+ *
+ */
+
+.editor-toolbar {
   color: @view_fg_color;
+}
+
+.editor-toolbar .toolbar {
+  padding: 4px;
+}
+
+.editor-toolbar .toolbar > separator {
+  margin: 4px 3px;
+  background: alpha(@view_fg_color, 0.15);
+}
+
+.editor-toolbar .heading-button {
+  min-width: 28px;
+  font-weight: bold;
+}
+
+.editor-toolbar.floating {
+  background-color: @popover_bg_color;
+  border-radius: 12px;
+  border: 1px solid alpha(@view_fg_color, 0.12);
+  box-shadow: 0 2px 8px 1px rgba(0, 0, 0, 0.25);
+  margin: 0;
+}
+
+.editor-toolbar .drag-handle {
+  padding: 6px 2px 6px 8px;
+  color: alpha(@view_fg_color, 0.55);
+}
+
+.editor-toolbar .drag-handle:hover {
+  color: @view_fg_color;
+}
+
+.editor-toolbar.docked {
+  background-color: @view_bg_color;
+}
+
+.editor-toolbar.docked-bottom {
   box-shadow: inset 0 1px @borders;
 }
 
-.bottom-toolbar button.combo:not(:hover):not(:checked) {
-  background: transparent;
+.editor-toolbar.docked-top {
+  box-shadow: inset 0 -1px @borders, inset 0 1px @borders;
 }
+
+.editor-toolbar.docked-left {
+  box-shadow: inset -1px 0 @borders;
+}
+
+.editor-toolbar.docked-right {
+  box-shadow: inset 1px 0 @borders;
+}
+
+.editor-toolbar button.current {
+  background-color: alpha(@accent_bg_color, 0.25);
+}
+
+.heading-preview-1 { font-size: 1.6em; font-weight: 800; }
+.heading-preview-2 { font-size: 1.4em; font-weight: 800; }
+.heading-preview-3 { font-size: 1.25em; font-weight: 700; }
+.heading-preview-4 { font-size: 1.1em; font-weight: 700; }
+.heading-preview-5 { font-size: 1.0em; font-weight: 700; }
+.heading-preview-6 { font-size: 0.9em; font-weight: 700; }
 
 
 /*
@@ -420,4 +512,103 @@ headerbar.overlaid {
 
 dialog.cheatsheet headerbar {
 	background: @view_bg_color;
+}
+
+/*
+ *   MERMAID PREVIEW
+ */
+
+.mermaid-preview {
+  border-left: 1px solid alpha(currentColor, .12);
+}
+
+/* Notebook overview (main area, no note open): a free canvas */
+.notebook-overview .overview-crumb {
+  padding: 0 4px;
+  min-height: 0;
+  font-weight: normal;
+}
+
+.overview-canvas {
+  background-image: radial-gradient(circle, alpha(@window_fg_color, .09) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+}
+
+.overview-card {
+  background-color: mix(@window_bg_color, @window_fg_color, .045);
+  border: 1px solid alpha(@window_fg_color, .08);
+  border-radius: 12px;
+  padding: 16px 18px;
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+
+.overview-card:hover,
+.overview-card.previewed {
+  background-color: mix(@window_bg_color, @window_fg_color, .07);
+  border-color: alpha(@accent_color, .55);
+}
+
+.overview-card:focus-visible {
+  outline: 2px solid alpha(@accent_color, .6);
+  outline-offset: 2px;
+}
+
+.overview-card.dragged {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  border-color: alpha(@accent_color, .8);
+}
+
+.overview-card.drop-into {
+  border: 2px dashed @accent_color;
+  background-color: mix(@window_bg_color, @accent_color, .15);
+}
+
+.overview-folder-icon {
+  color: @accent_color;
+}
+
+.overview-chip {
+  background-color: alpha(@window_fg_color, .08);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.overview-preview {
+  background-color: @popover_bg_color;
+  color: @popover_fg_color;
+  border: 1px solid alpha(@window_fg_color, .12);
+  border-radius: 12px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .35);
+}
+
+.overview-preview .overview-popup-header {
+  padding: 12px 16px;
+}
+
+.overview-preview .overview-popup-body {
+  padding: 12px 16px;
+}
+
+.overview-preview .overview-popup-list {
+  padding: 6px;
+}
+
+.overview-preview .overview-popup-row {
+  padding: 6px 8px;
+  font-weight: normal;
+}
+
+.overview-preview .overview-popup-footer {
+  padding: 8px 16px;
+}
+
+.overview-preview .overview-code {
+  background-color: alpha(@window_fg_color, .06);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.overview-preview .overview-quote {
+  border-left: 3px solid alpha(@window_fg_color, .2);
+  padding-left: 8px;
 }

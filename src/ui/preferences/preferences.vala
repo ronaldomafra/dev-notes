@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/preferences.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/preferences.ui")]
 public class Folio.PreferencesWindow : Adw.PreferencesDialog {
 	~PreferencesWindow () {
 		debug ("Destroying PreferencesWindow");
@@ -26,6 +26,7 @@ public class Folio.PreferencesWindow : Adw.PreferencesDialog {
 	[GtkChild] unowned Adw.SpinRow custom_note_width;
 	[GtkChild] unowned Gtk.Switch show_line_numbers;
 	[GtkChild] unowned Gtk.Switch show_all_notes;
+	[GtkChild] unowned Gtk.Switch notebook_overview;
 	[GtkChild] unowned Gtk.Switch automatic_lists;
 	[GtkChild] unowned Gtk.Switch enable_autosave;
 	[GtkChild] unowned Gtk.Switch disable_hidden_trash;
@@ -105,6 +106,7 @@ public class Folio.PreferencesWindow : Adw.PreferencesDialog {
 
 		show_all_notes.active = settings.get_boolean ("show-all-notes");
 		show_all_notes.state_set.connect (on_show_all_notes_state_changed);
+		settings.bind ("notebook-overview", notebook_overview, "active", SettingsBindFlags.DEFAULT);
 
 		automatic_lists.active = settings.get_boolean ("automatic-lists");
 		automatic_lists.state_set.connect (on_automatic_lists_state_changed);

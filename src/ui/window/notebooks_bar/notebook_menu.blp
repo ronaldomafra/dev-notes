@@ -18,11 +18,21 @@ template $FolioNotebookMenuPopover : Popover {
       }
     }
 
-    Button button_trash {
+    Button button_open_folder {
 
       styles ["flat", "modelbutton"]
 
       Label {
+        label: _("Open Folder");
+        halign: start;
+      }
+    }
+
+    Button button_trash {
+
+      styles ["flat", "modelbutton"]
+
+      Label trash_label {
         label: _("Move all to Trash");
         halign: start;
       }

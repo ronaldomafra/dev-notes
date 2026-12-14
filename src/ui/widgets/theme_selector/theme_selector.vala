@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/theme_selector.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/theme_selector.ui")]
 public class Folio.ThemeSelector : Gtk.Box {
 
 	[GtkChild] unowned Gtk.CheckButton _auto;

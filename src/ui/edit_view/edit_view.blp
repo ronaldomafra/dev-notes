@@ -1,34 +1,103 @@
 using Gtk 4.0;
 
+// The formatting toolbar ($FolioToolbar) is created in code and moved between
+// the overlay (floating) and the dock boxes (top/bottom/left/right).
 template $FolioEditView : Box {
 
   orientation: vertical;
 
   styles ["text-area"]
 
-  ScrolledWindow scrolled_window {
+  Box dock_top {
+    orientation: vertical;
+  }
 
-    hexpand: true;
+  Box {
+    orientation: horizontal;
     vexpand: true;
+    hexpand: true;
 
-    $GtkMarkdownView markdown_view {
+    Box dock_left {
+      orientation: horizontal;
+    }
 
-      halign: center;
+    Paned preview_paned {
       hexpand: true;
       vexpand: true;
-      tab-width: 4;
-      auto-indent: true;
-      wrap-mode: word-char;
-      top-margin: 64;
-      bottom-margin: 64;
-      show-gutter: true;
+      shrink-start-child: false;
+      shrink-end-child: false;
+      resize-end-child: false;
 
-      styles ["markdown-view"]
+      start-child: Overlay overlay {
+        hexpand: true;
+        vexpand: true;
+
+        child: ScrolledWindow scrolled_window {
+
+          hexpand: true;
+          vexpand: true;
+
+          $GtkMarkdownView markdown_view {
+
+            halign: center;
+            hexpand: true;
+            vexpand: true;
+            tab-width: 4;
+            auto-indent: true;
+            wrap-mode: word-char;
+            top-margin: 64;
+            bottom-margin: 64;
+            show-gutter: true;
+
+            styles ["markdown-view"]
+          }
+        };
+      };
+
+      end-child: Box preview_box {
+        orientation: vertical;
+        visible: false;
+        width-request: 200;
+        margin-top: 47;
+
+        styles ["mermaid-preview"]
+
+        Box {
+          orientation: horizontal;
+          spacing: 6;
+          margin-start: 12;
+          margin-end: 6;
+          margin-top: 4;
+          margin-bottom: 4;
+
+          Label {
+            label: _("Diagram Preview");
+            hexpand: true;
+            xalign: 0;
+            styles ["heading"]
+          }
+
+          Button preview_close_button {
+            icon-name: "window-close-symbolic";
+            tooltip-text: _("Hide Diagram Preview");
+            styles ["flat", "circular"]
+          }
+        }
+
+        Box preview_container {
+          orientation: vertical;
+          hexpand: true;
+          vexpand: true;
+        }
+      };
+    }
+
+    Box dock_right {
+      orientation: horizontal;
     }
   }
 
-  $FolioToolbar toolbar {
-    hexpand: true;
-    vexpand: false;
+  Box dock_bottom {
+    orientation: vertical;
   }
 }

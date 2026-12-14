@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/notebooks_bar/create_popup.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/notebooks_bar/create_popup.ui")]
 public class Folio.NotebookCreatePopup : Adw.Dialog {
 
 	[GtkChild]
@@ -29,6 +29,18 @@ public class Folio.NotebookCreatePopup : Adw.Dialog {
 	[GtkChild]
 	unowned Gtk.Label notebook_name_warning;
 
+	[GtkChild]
+	unowned Gtk.Entry location_entry;
+
+	[GtkChild]
+	unowned Gtk.Button location_pick_button;
+
+	[GtkChild]
+	unowned Gtk.Button location_clear_button;
+
+	[GtkChild]
+	unowned Gtk.Label location_hint;
+
 	private Window window;
 	private Gtk.SingleSelection model;
 	private Notebook? notebook;
@@ -56,12 +68,72 @@ public class Folio.NotebookCreatePopup : Adw.Dialog {
 		}
 	}
 
+	// The folder chosen for the notebook, or null for the default one.
+	private string? chosen_location () {
+		var text = location_entry.text.strip ();
+		return text == "" ? null : Provider.normalize_path (text);
+	}
+
+	private bool is_external_location {
+		get { return (notebook == null || notebook.is_external) && chosen_location () != null; }
+	}
+
+	private void update_location_hint () {
+		if (notebook != null && !notebook.is_external) {
+			location_hint.label = _("Stored in the default notes folder.");
+			return;
+		}
+		if (chosen_location () == null) {
+			location_hint.label = _("The notebook will be a folder inside the default notes folder.");
+		} else {
+			location_hint.label = _("Notes are read and saved directly in this folder, so other apps can open them. Removing the notebook never deletes the folder.");
+		}
+	}
+
+	private void on_location_changed () {
+		update_location_hint ();
+		on_entry_changed ();
+	}
+
+	private void on_location_pick_clicked () {
+		var dialog = new Gtk.FileDialog () {
+			title = _("Choose Notebook Folder"),
+			modal = true,
+		};
+		var current = chosen_location ();
+		if (current != null && File.new_for_path (current).query_exists ()) {
+			dialog.initial_folder = File.new_for_path (current);
+		}
+		dialog.select_folder.begin (window, null, (obj, res) => {
+			try {
+				var folder = dialog.select_folder.end (res);
+				if (folder == null || folder.get_path () == null) return;
+				location_entry.text = folder.get_path ();
+				if (entry.text.strip () == "") entry.text = folder.get_basename ();
+			} catch (Error e) {
+				// Dialog dismissed.
+			}
+		});
+	}
+
+	private void on_location_clear_clicked () {
+		location_entry.text = "";
+	}
+
 	private void on_entry_changed () {
 		preview.notebook_name = entry.text;
-		var file = File.new_for_path (notes_dir + "/" + entry.text);
+		var provider = window.window_model.notebook_provider;
+		var name = entry.text;
+		bool taken;
+		if (is_external_location) {
+			taken = provider.notebook_name_taken (name, notebook);
+		} else {
+			taken = name != original_notebook_name
+				&& (File.new_for_path (notes_dir + "/" + name).query_exists () || provider.find_notebook (name) != null);
+		}
 		if (entry.text != "") {
 			// If we're editing a notebook name, we can allow for that name to already exist.
-			if (entry.text != original_notebook_name && file.query_exists ()) {
+			if (entry.text != original_notebook_name && taken) {
 				notebook_name_warning.show ();
 				button_create.set_sensitive (false);
 			} else {
@@ -162,6 +234,17 @@ public class Folio.NotebookCreatePopup : Adw.Dialog {
 			}
 			if (notebook.icon_type == NotebookIconType.CUSTOM_ICON) { custom_icon_label.visible = true; }
 			custom_icon_label.set_text (notebook.info.custom_icon_label);
+			if (notebook.is_external) {
+				location_entry.text = notebook.path;
+			} else {
+				// Converting a notebook in place isn't supported: show where
+				// it is, read-only.
+				location_entry.text = notebook.path;
+				location_entry.editable = false;
+				location_entry.can_focus = false;
+				location_pick_button.visible = false;
+				location_clear_button.visible = false;
+			}
 			entry.activate.connect (change);
 			button_create.clicked.connect (change);
 		} else {
@@ -177,6 +260,10 @@ public class Folio.NotebookCreatePopup : Adw.Dialog {
 		notes_dir = path.has_prefix ("~/") ? Environment.get_home_dir () + path[1:] : path;
 
 		entry.changed.connect (on_entry_changed);
+		location_entry.changed.connect (on_location_changed);
+		location_pick_button.clicked.connect (on_location_pick_clicked);
+		location_clear_button.clicked.connect (on_location_clear_clicked);
+		update_location_hint ();
 		icon_type_dropdown.notify["selected-item"].connect (on_icon_type_dropdown_item_selected);
 		button_color.notify["rgba"].connect (on_button_color_changed);
 		custom_icon_label.changed.connect (on_custom_icon_label_changed);
@@ -199,13 +286,19 @@ public class Folio.NotebookCreatePopup : Adw.Dialog {
 	}
 
 	private void create () {
-		var info = preview.notebook_info;
+		var info = preview.notebook_info.copy ();
+		info.custom_path = chosen_location ();
 		close ();
 		window.try_create_notebook (info);
 	}
 
 	private void change () {
-		var info = preview.notebook_info;
+		var info = preview.notebook_info.copy ();
+		if (notebook.is_external) {
+			info.custom_path = chosen_location () ?? notebook.path;
+		} else {
+			info.custom_path = null;
+		}
 		close ();
 		window.try_change_notebook (notebook, info);
 	}

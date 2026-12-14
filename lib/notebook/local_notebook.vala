@@ -3,10 +3,16 @@ using NaturalCollate;
 
 public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 
+	// Maximum folder depth scanned inside a notebook.
+	private const int MAX_DEPTH = 12;
+
 	public string name { get { return info.name; } }
 
 	public string path {
-		owned get { return @"$(provider.notes_dir)/$name"; }
+		owned get {
+			if (info.custom_path != null) return info.custom_path;
+			return @"$(provider.notes_dir)/$name";
+		}
 	}
 
 	public NotebookInfo info {
@@ -17,7 +23,21 @@ public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 		get { return _loaded_notes; }
 	}
 
+	public Gee.List<string> folders {
+		owned get {
+			load ();
+			return _folders;
+		}
+	}
+
+	// False when the notebook folder doesn't exist (e.g. an external folder
+	// that was moved or deleted).
+	public bool available {
+		get { return File.new_for_path (path).query_file_type (0) == FileType.DIRECTORY; }
+	}
+
 	ArrayList<Note>? _loaded_notes = null;
+	ArrayList<string> _folders = new ArrayList<string> ();
 
 	NotebookInfo _info;
 	Provider provider;
@@ -36,41 +56,138 @@ public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 		this._info = info;
 	}
 
+	/*
+	 * Loading
+	 */
+
 	public void load () {
 		if (_loaded_notes != null) return;
-		_loaded_notes = new ArrayList<Note> ();
+		var notes = new ArrayList<Note> ();
+		var folders = new ArrayList<string> ();
+		scan (notes, folders);
+		_loaded_notes = notes;
+		_folders = folders;
+		sort_notes (note_sort_order);
+	}
+
+	// Re-reads the notebook folder, keeping the Note objects of the files that
+	// are still there (so open notes stay valid). Returns true if anything
+	// (notes or folders) changed.
+	public bool reload () {
+		if (_loaded_notes == null) {
+			load ();
+			return true;
+		}
+		var notes = new ArrayList<Note> ();
+		var folders = new ArrayList<string> ();
+		scan (notes, folders);
+
+		var existing = new HashMap<string, Note> ();
+		foreach (var n in _loaded_notes) existing[n.rel_path] = n;
+
+		var changed = notes.size != _loaded_notes.size || !folders.contains_all (_folders) || !_folders.contains_all (folders);
+		var merged = new ArrayList<Note> ();
+		foreach (var n in notes) {
+			var old = existing[n.rel_path];
+			if (old != null) {
+				old.set_time_modified (n.time_modified);
+				merged.add (old);
+			} else {
+				changed = true;
+				merged.add (n);
+			}
+		}
+		if (!changed) return false;
+
+		var old_size = _loaded_notes.size;
+		_loaded_notes = merged;
+		_folders = folders;
+		sort_notes (note_sort_order);
+		items_changed (0, old_size, _loaded_notes.size);
+		return true;
+	}
+
+	private void scan (ArrayList<Note> notes, ArrayList<string> folders) {
 		var dir = File.new_for_path (path);
+		if (dir.query_file_type (0) != FileType.DIRECTORY) {
+			if (info.is_external)
+				warning ("Notebook \"%s\": folder %s not found", name, path);
+			return;
+		}
+		scan_dir (dir, "", 0, notes, folders);
+		folders.sort ((a, b) => NaturalCollate.compare (a.down (), b.down ()));
+	}
+
+	// Scans `dir` (at `rel` inside the notebook). Returns true if the folder
+	// should be listed: it contains notes (at any depth) or is empty.
+	private bool scan_dir (File dir, string rel, int depth, ArrayList<Note> notes, ArrayList<string> folders) {
+		bool has_entries = false;
+		bool has_notes = false;
 		try {
-			var enumerator = dir.enumerate_children (FileAttribute.STANDARD_NAME + "," + FileAttribute.TIME_MODIFIED + "," + FileAttribute.STANDARD_CONTENT_TYPE + "," + FileAttribute.STANDARD_DISPLAY_NAME, 0);
+			var enumerator = dir.enumerate_children (
+				FileAttribute.STANDARD_NAME + "," +
+				FileAttribute.STANDARD_TYPE + "," +
+				FileAttribute.STANDARD_IS_SYMLINK + "," +
+				FileAttribute.TIME_MODIFIED + "," +
+				FileAttribute.STANDARD_CONTENT_TYPE + "," +
+				FileAttribute.STANDARD_DISPLAY_NAME,
+				FileQueryInfoFlags.NOFOLLOW_SYMLINKS
+			);
 			FileInfo file_info;
 			while ((file_info = enumerator.next_file ()) != null) {
-				var content_type = file_info.get_content_type ();
-				if (content_type == null || !(content_type.has_prefix ("text") || content_type.has_prefix ("application")))
+				var file_name = file_info.get_display_name ();
+				if (file_name[0] == '.') continue;
+				has_entries = true;
+
+				var type = file_info.get_file_type ();
+				if (type == FileType.DIRECTORY) {
+					if (depth >= MAX_DEPTH) continue;
+					var child_rel = rel == "" ? file_name : @"$rel/$file_name";
+					if (scan_dir (enumerator.get_child (file_info), child_rel, depth + 1, notes, folders)) {
+						folders.add (child_rel);
+						has_notes = true;
+					}
 					continue;
-				var name = file_info.get_display_name ();
-				if (name[0] == '.')
-					continue;
-				var dot_i = name.last_index_of_char ('.');
-				if (dot_i == -1)
-					continue;
-				var extension = name.substring (dot_i + 1);
-				name = name.substring (0, dot_i);
-				var mod_time = (!) file_info.get_modification_date_time ().to_timezone (new TimeZone.local ());
-				_loaded_notes.add (new Note (
-					name,
-					extension,
-					this,
-					mod_time
-				));
+				}
+				if (type != FileType.REGULAR) continue;
+
+				var note = note_from_info (file_info, rel);
+				if (note != null) {
+					notes.add (note);
+					has_notes = true;
+				}
 			}
 		} catch (Error e) {
-			error (@"Notebook loading failed: $(e.message)\n");
+			warning ("Notebook \"%s\": couldn't read %s: %s", name, dir.get_path (), e.message);
 		}
-		sort_notes (note_sort_order);
+		return has_notes || !has_entries;
+	}
+
+	private Note? note_from_info (FileInfo file_info, string folder) {
+		var file_name = file_info.get_display_name ();
+		var dot_i = file_name.last_index_of_char ('.');
+		if (dot_i <= 0) return null;
+		var extension = file_name.substring (dot_i + 1);
+		var note_name = file_name.substring (0, dot_i);
+
+		if (info.is_external) {
+			// External folders usually hold other things (code, images…):
+			// only show markdown and plain text files.
+			var ext = extension.down ();
+			if (ext != "md" && ext != "markdown" && ext != "txt") return null;
+		} else {
+			var content_type = file_info.get_content_type ();
+			if (content_type == null || !(content_type.has_prefix ("text") || content_type.has_prefix ("application")))
+				return null;
+		}
+		var mod = file_info.get_modification_date_time ();
+		var mod_time = mod == null ? new DateTime.now_local () : mod.to_timezone (new TimeZone.local ());
+		return new Note (note_name, extension, this, mod_time, folder);
 	}
 
 	public void sort_notes (int note_sort_order) {
 		this.note_sort_order = note_sort_order;
+		if (_loaded_notes == null) return;
 
 		switch (note_sort_order) {
 			case 1:
@@ -103,21 +220,33 @@ public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 		this._info = info;
 	}
 
-	public Note new_note (string name, string extension) throws ProviderError {
+	/*
+	 * Notes
+	 */
+
+	private string folder_path (string folder) {
+		return folder == "" ? path : @"$path/$folder";
+	}
+
+	public Note new_note (string name, string extension, string folder = "") throws ProviderError {
 		load ();
+		var dir_path = folder_path (folder);
 		var file_name = @"$name.$extension";
-		var path = @"$path/$file_name";
-		var file = File.new_for_path (path);
+		var note_path = @"$dir_path/$file_name";
+		var file = File.new_for_path (note_path);
 		if (file.query_exists ()) {
 			throw new ProviderError.ALREADY_EXISTS (@"Note \"$name\" already exists in $(this.name)");
 		}
 		try {
+			var dir = File.new_for_path (dir_path);
+			if (!dir.query_exists ()) dir.make_directory_with_parents ();
 			file.create (FileCreateFlags.NONE);
 		} catch (Error e) {
-			 throw new ProviderError.COULDNT_CREATE_FILE("Couldn't create note at \"$path\"");
+			 throw new ProviderError.COULDNT_CREATE_FILE("Couldn't create note at \"$note_path\"");
 		}
-		var note = new Note (name, extension, this, new DateTime.now ());
+		var note = new Note (name, extension, this, new DateTime.now_local (), folder);
 		_loaded_notes.insert (0, note);
+		if (folder != "" && !_folders.contains (folder)) add_folder_entries (folder);
 		items_changed (0, 0, 1);
 		return note;
 	}
@@ -128,36 +257,39 @@ public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 			var original_path = note.path;
 			var original_file = File.new_for_path (original_path);
 			var file_name = @"$name.$extension";
-			var path = @"$path/$file_name";
-			var file = File.new_for_path (path);
+			var new_path = @"$(folder_path (note.folder))/$file_name";
+			var file = File.new_for_path (new_path);
 			if (file.query_exists ()) {
-				throw new ProviderError.ALREADY_EXISTS (@"Note at $path already exists");
+				throw new ProviderError.ALREADY_EXISTS (@"Note at $new_path already exists");
 			}
 			try {
 				original_file.set_display_name(file_name);
 			} catch (Error e) {
-				throw new ProviderError.COULDNT_CREATE_FILE (@"Couldn't change $original_path to $path: $(e.message)");
+				throw new ProviderError.COULDNT_CREATE_FILE (@"Couldn't change $original_path to $new_path: $(e.message)");
 			}
 
-			note.change (name, extension, this, new DateTime.now ());
+			note.change (name, extension, this, new DateTime.now_local ());
 			int i = _loaded_notes.index_of (note);
 			items_changed (i, 1, 1);
 		}
 	}
 
+	private string trash_root {
+		owned get {
+			return disable_hidden_trash
+				? @"$(provider.trash_dir)/Trash/$name"
+				: @"$(provider.trash_dir)/.trash/$name";
+		}
+	}
+
 	public void delete_note (Note note) throws ProviderError {
 		load ();
-		var path = note.path;
-		var file = File.new_for_path (path);
+		var note_path = note.path;
+		var file = File.new_for_path (note_path);
 		if (!file.query_exists ()) {
-			throw new ProviderError.COULDNT_DELETE (@"Couldn't delete note at $path");
+			throw new ProviderError.COULDNT_DELETE (@"Couldn't delete note at $note_path");
 		}
-		var trashed_dir_path = "";
-		if (disable_hidden_trash) {
-			trashed_dir_path = @"$(provider.trash_dir)/Trash/$(note.notebook.name)";
-		} else {
-			trashed_dir_path = @"$(provider.trash_dir)/.trash/$(note.notebook.name)";
-		}
+		var trashed_dir_path = note.folder == "" ? trash_root : @"$trash_root/$(note.folder)";
 		var trashed_path = @"$trashed_dir_path/$(note.file_name)";
 		try {
 			var trashed_dir = File.new_for_path (trashed_dir_path);
@@ -168,12 +300,151 @@ public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 			file.move (trashed_file, FileCopyFlags.OVERWRITE);
 			provider.trash.unload ();
 		} catch (Error e) {
-			throw new ProviderError.COULDNT_DELETE (@"Couldn't move note from $path, to $trashed_path");
+			throw new ProviderError.COULDNT_DELETE (@"Couldn't move note from $note_path, to $trashed_path");
 		}
 		int i = _loaded_notes.index_of (note);
 		_loaded_notes.remove_at (i);
 		items_changed (i, 1, 0);
 	}
+
+	// Moves a note to another folder of this notebook.
+	public void move_note_to_folder (Note note, string folder) throws ProviderError {
+		load ();
+		if (note.folder == folder) return;
+		var src = File.new_for_path (note.path);
+		var dest_dir = File.new_for_path (folder_path (folder));
+		var dest = dest_dir.get_child (note.file_name);
+		if (dest.query_exists ()) {
+			throw new ProviderError.ALREADY_EXISTS (@"Note at $(dest.get_path ()) already exists");
+		}
+		try {
+			if (!dest_dir.query_exists ()) dest_dir.make_directory_with_parents ();
+			src.move (dest, FileCopyFlags.NONE);
+		} catch (Error e) {
+			throw new ProviderError.COULDNT_MOVE (@"Couldn't move $(note.path): $(e.message)");
+		}
+		note.set_folder (folder);
+		if (folder != "" && !_folders.contains (folder)) add_folder_entries (folder);
+		int i = _loaded_notes.index_of (note);
+		items_changed (i, 1, 1);
+	}
+
+	/*
+	 * Folders
+	 */
+
+	// Adds `folder` and its parents to the folder list.
+	private void add_folder_entries (string folder) {
+		var parts = folder.split ("/");
+		var acc = "";
+		foreach (var part in parts) {
+			acc = acc == "" ? part : @"$acc/$part";
+			if (!_folders.contains (acc)) _folders.add (acc);
+		}
+		_folders.sort ((a, b) => NaturalCollate.compare (a.down (), b.down ()));
+	}
+
+	public static bool is_valid_folder_name (string name) {
+		var n = name.strip ();
+		return n != "" && n != "." && n != ".." && !n.contains ("/") && n[0] != '.';
+	}
+
+	// Creates `name` inside `parent` ("" = root). Returns the new folder path.
+	public string new_folder (string parent, string name) throws ProviderError {
+		load ();
+		var folder = parent == "" ? name.strip () : @"$parent/$(name.strip ())";
+		var dir = File.new_for_path (folder_path (folder));
+		if (dir.query_exists ()) {
+			throw new ProviderError.ALREADY_EXISTS (@"Folder $(dir.get_path ()) already exists");
+		}
+		try {
+			dir.make_directory_with_parents ();
+		} catch (Error e) {
+			throw new ProviderError.COULDNT_CREATE_FILE (@"Couldn't create folder $(dir.get_path ()): $(e.message)");
+		}
+		add_folder_entries (folder);
+		items_changed (0, 0, 0);
+		return folder;
+	}
+
+	// Renames the last segment of `folder`. Returns the new folder path.
+	public string rename_folder (string folder, string new_name) throws ProviderError {
+		load ();
+		var slash = folder.last_index_of_char ('/');
+		var parent = slash == -1 ? "" : folder.substring (0, slash);
+		var renamed = parent == "" ? new_name.strip () : @"$parent/$(new_name.strip ())";
+		if (renamed == folder) return folder;
+		var src = File.new_for_path (folder_path (folder));
+		var dest = File.new_for_path (folder_path (renamed));
+		if (dest.query_exists ()) {
+			throw new ProviderError.ALREADY_EXISTS (@"Folder $(dest.get_path ()) already exists");
+		}
+		try {
+			src.set_display_name (new_name.strip ());
+		} catch (Error e) {
+			throw new ProviderError.COULDNT_CREATE_FILE (@"Couldn't rename folder $(src.get_path ()): $(e.message)");
+		}
+		// Keep the existing Note objects, only updating their folder.
+		foreach (var n in _loaded_notes) {
+			var f = n.folder;
+			if (f == folder) n.set_folder (renamed);
+			else if (f.has_prefix (folder + "/")) n.set_folder (renamed + f.substring (folder.length));
+		}
+		var folders = new ArrayList<string> ();
+		foreach (var f in _folders) {
+			if (f == folder) folders.add (renamed);
+			else if (f.has_prefix (folder + "/")) folders.add (renamed + f.substring (folder.length));
+			else folders.add (f);
+		}
+		folders.sort ((a, b) => NaturalCollate.compare (a.down (), b.down ()));
+		_folders = folders;
+		items_changed (0, _loaded_notes.size, _loaded_notes.size);
+		return renamed;
+	}
+
+	// Moves a folder (and everything in it) to the trash, keeping its
+	// structure so notes can be restored to the same place.
+	public void delete_folder (string folder) throws ProviderError {
+		load ();
+		var src = File.new_for_path (folder_path (folder));
+		if (!src.query_exists ()) {
+			throw new ProviderError.COULDNT_DELETE (@"Folder $(src.get_path ()) doesn't exist");
+		}
+		var dest = File.new_for_path (@"$trash_root/$folder");
+		try {
+			FileUtils.move_tree (src, dest);
+		} catch (Error e) {
+			throw new ProviderError.COULDNT_DELETE (@"Couldn't move folder $(src.get_path ()) to the trash: $(e.message)");
+		}
+		provider.trash.unload ();
+
+		var old_size = _loaded_notes.size;
+		var remaining = new ArrayList<Note> ();
+		foreach (var n in _loaded_notes) {
+			if (n.folder != folder && !n.folder.has_prefix (folder + "/")) remaining.add (n);
+		}
+		_loaded_notes = remaining;
+		var folders = new ArrayList<string> ();
+		foreach (var f in _folders) {
+			if (f != folder && !f.has_prefix (folder + "/")) folders.add (f);
+		}
+		_folders = folders;
+		items_changed (0, old_size, _loaded_notes.size);
+	}
+
+	// Number of notes inside `folder`, including subfolders.
+	public uint count_notes_in (string folder) {
+		load ();
+		uint c = 0;
+		foreach (var n in _loaded_notes) {
+			if (n.folder == folder || n.folder.has_prefix (folder + "/")) c++;
+		}
+		return c;
+	}
+
+	/*
+	 * ListModel
+	 */
 
 	public Type get_item_type () {
 		return typeof (Note);
@@ -181,8 +452,6 @@ public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 
 	public uint get_n_items () {
 		load ();
-		if (_loaded_notes == null)
-			error (@"Notebook \"$name\": Notes haven't loaded yet");
 		return _loaded_notes.size;
 	}
 
@@ -196,8 +465,6 @@ public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 
 	public Object? get_item (uint i) {
 		load ();
-		if (_loaded_notes == null)
-			error (@"Notebook \"$name\": Notes haven't loaded yet");
 		return (i >= _loaded_notes.size) ? null : _loaded_notes.@get((int) i);
 	}
 }

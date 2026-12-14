@@ -121,6 +121,49 @@ template $FolioNotebookCreatePopup : Adw.Dialog {
         }
       }
 
+      Box location_box {
+
+        orientation: vertical;
+        spacing: 6;
+        margin-start: 18;
+        margin-end: 18;
+
+        Label {
+          label: _("Location");
+          halign: start;
+          styles ["caption-heading", "dim-label"]
+        }
+
+        Box {
+
+          orientation: horizontal;
+          styles ["linked"]
+
+          Entry location_entry {
+            hexpand: true;
+            placeholder-text: _("Default notes folder");
+          }
+
+          Button location_pick_button {
+            icon-name: "folder-open-symbolic";
+            tooltip-text: _("Choose Folder…");
+          }
+
+          Button location_clear_button {
+            icon-name: "edit-clear-symbolic";
+            tooltip-text: _("Use the Default Notes Folder");
+          }
+        }
+
+        Label location_hint {
+          halign: start;
+          xalign: 0;
+          wrap: true;
+          max-width-chars: 30;
+          styles ["caption", "dim-label"]
+        }
+      }
+
       Button button_create {
 
         label: _("Create Notebook");

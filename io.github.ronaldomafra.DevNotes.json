@@ -1,0 +1,35 @@
+{
+    "app-id": "io.github.ronaldomafra.DevNotes",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "50",
+    "sdk": "org.gnome.Sdk",
+    "command": "io.github.ronaldomafra.DevNotes",
+    "finish-args": [
+        "--share=ipc",
+        "--socket=fallback-x11",
+        "--device=dri",
+        "--socket=wayland",
+        "--filesystem=home"
+    ],
+    "modules": [
+        {
+            "name": "DevNotes",
+            "builddir": true,
+            "buildsystem": "meson",
+            "sources": [
+                {
+                    "type": "dir",
+                    "path": ".",
+                    "skip": [
+                        "flatpak",
+                        ".flatpak-builder",
+                        ".git",
+                        "_build",
+                        "build",
+                        "web/excalidraw/node_modules"
+                    ]
+                }
+            ]
+        }
+    ]
+}

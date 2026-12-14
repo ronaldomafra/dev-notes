@@ -21,8 +21,23 @@ public class Folio.Note : Object {
 		get { return _extension.down () == "txt"; }
 	}
 
+	// Folder of the note, relative to its notebook ("" = notebook root).
+	public string folder {
+		get { return _folder; }
+	}
+
+	// Path of the note file relative to its notebook (e.g. "sub/dir/note.md").
+	public string rel_path {
+		owned get { return _folder == "" ? file_name : @"$_folder/$file_name"; }
+	}
+
+	// Name of the note relative to its notebook, without extension.
+	public string rel_id {
+		owned get { return _folder == "" ? _name : @"$_folder/$_name"; }
+	}
+
 	public string path {
-		owned get { return @"$(_notebook.path)/$file_name"; }
+		owned get { return @"$(_notebook.path)/$rel_path"; }
 	}
 
 	public DateTime time_modified {
@@ -34,18 +49,28 @@ public class Folio.Note : Object {
 	}
 
 	public string id {
-		owned get { return @"$(_notebook.name)/$name"; }
+		owned get { return @"$(_notebook.name)/$rel_id"; }
 	}
 
 	private string _name;
 	private string _extension;
 	private Notebook _notebook;
 	private DateTime _time_modified;
+	private string _folder = "";
 
-	public Note (string name, string extension, Notebook notebook, DateTime time_modified) {
+	public Note (string name, string extension, Notebook notebook, DateTime time_modified, string folder = "") {
 		this._name = name;
 		this._extension = extension;
 		this._notebook = notebook;
+		this._time_modified = time_modified;
+		this._folder = folder;
+	}
+
+	public void set_folder (string folder) {
+		this._folder = folder;
+	}
+
+	public void set_time_modified (DateTime time_modified) {
 		this._time_modified = time_modified;
 	}
 
@@ -126,6 +151,6 @@ public class Folio.Note : Object {
 	}
 
 	public bool equals (Note other) {
-		return this.name == other.name && this.notebook == other.notebook;
+		return this.name == other.name && this.folder == other.folder && this.notebook == other.notebook;
 	}
 }

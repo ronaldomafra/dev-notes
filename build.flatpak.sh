@@ -1,23 +1,20 @@
 #! /usr/bin/env bash
+# Compila e instala o Dev Notes localmente (usuário) via Flatpak.
+# Não interfere no Folio (com.toolstack.Folio): ID, configurações e pasta de notas são separados.
+set -euo pipefail
 
-# Store the current working directory
-export ROOTDIR=$PWD
+APP_ID=io.github.ronaldomafra.DevNotes
+ROOTDIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOTDIR"
 
-# Get our current base directory name
-export BASEDIR=${PWD##*/}
-
-if [ "$BASEDIR" != "Folio" ]; then
-	echo "Not in Folio root directory... aborting!"
-	exit
+if command -v flatpak-builder >/dev/null 2>&1; then
+	BUILDER=(flatpak-builder)
+else
+	BUILDER=(flatpak run --filesystem="$ROOTDIR" org.flatpak.Builder)
 fi
 
-# Create/clean the build directory
-if [ -d "flatpak" ]; then
-	rm -rf flatpak
-fi
+"${BUILDER[@]}" --user --install --force-clean --state-dir=flatpak/builder-state \
+	flatpak/build "$APP_ID.json"
 
-mkdir flatpak
-cd flatpak
-
-flatpak-builder --repo=repo --force-clean flatpak ../com.toolstack.Folio.json
-flatpak build-bundle repo Folio-x86_64.flatpak --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo --arch=x86_64 com.toolstack.Folio master
+echo
+echo "Instalado. Execute com: flatpak run $APP_ID"

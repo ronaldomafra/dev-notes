@@ -1,6 +1,7 @@
 folio_sources = [
   'main.vala',
   'application.vala',
+  'selftest.vala',
 
   'ui/strings.vala',
 
@@ -25,6 +26,10 @@ folio_sources = [
   'ui/window/sidebar/note_card.vala',
   'ui/window/sidebar/note_menu.vala',
   'ui/window/sidebar/note_create_popup.vala',
+  'ui/window/sidebar/folder_row.vala',
+  'ui/window/overview/markdown_preview.vala',
+  'ui/window/overview/notebook_overview.vala',
+  'ui/diagram/diagram_editor_window.vala',
 
   'ui/edit_view/cheatsheet/markdown_cheatsheet.vala',
 
@@ -64,6 +69,7 @@ conf = configuration_data()
 conf.set_quoted('APP_ID', app_id)
 conf.set_quoted('VERSION', version)
 conf.set_quoted('GNOMELOCALEDIR', get_option('prefix') / get_option('localedir'))
+conf.set_quoted('PKGDATADIR', get_option('prefix') / get_option('datadir') / 'dev-notes')
 configure_file(output: 'config.h', configuration: conf)
 
 cc = meson.get_compiler('c')
@@ -78,6 +84,8 @@ folio_deps = [
   dependency('gee-0.8'),
   dependency('libadwaita-1', version: '>=1.4.0', required: true),
   dependency('gtksourceview-5'),
+  dependency('webkitgtk-6.0'),
+  dependency('json-glib-1.0'),
   m_dep,
 ]
 

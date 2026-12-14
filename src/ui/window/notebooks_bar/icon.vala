@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/notebooks_bar/icon.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/notebooks_bar/icon.ui")]
 public class Folio.NotebookIcon : Gtk.Box {
 
 	construct {

@@ -84,14 +84,14 @@ public class SearchProvider : Object {
 
 	public void launch_search (string[] terms, uint32 timestamp) throws Error {
 		Process.spawn_command_line_async (
-			"com.toolstack.Folio --launch-search " + Shell.quote (string.joinv (" ", terms))
+			Config.APP_ID + " --launch-search " + Shell.quote (string.joinv (" ", terms))
 		);
 	}
 
 	public void activate_result (string result_id, string[] terms, uint32 timestamp) throws Error {
 		var note = notes[result_id];
 		Process.spawn_command_line_async (
-			"com.toolstack.Folio --open-note " + Shell.quote (note.id)
+			Config.APP_ID + " --open-note " + Shell.quote (note.id)
 		);
 	}
 }
@@ -99,7 +99,7 @@ public class SearchProvider : Object {
 public class SearchProviderApp : Application {
 	public SearchProviderApp () {
 		Object (
-			application_id: "com.toolstack.Folio.SearchProvider",
+			application_id: Config.APP_ID + ".SearchProvider",
 			flags: ApplicationFlags.IS_SERVICE
 		);
 	}

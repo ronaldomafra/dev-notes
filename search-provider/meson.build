@@ -24,7 +24,7 @@ conf.set_quoted('APP_ID', app_id)
 conf.set_quoted('VERSION', version)
 configure_file(output: 'config.h', configuration: conf)
 
-exec_name = 'folio-search-provider'
+exec_name = 'devnotes-search-provider'
 
 executable(
   exec_name,

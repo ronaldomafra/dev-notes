@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <id>@app_id@</id>
-  <name translate="no">Folio</name>
+  <name translate="no">Dev Notes</name>
   <summary>Beautiful markdown note-taking app</summary>
   <description>
     <p>Create notebooks and take notes in markdown</p>

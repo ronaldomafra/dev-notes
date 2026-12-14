@@ -1,0 +1,3 @@
+node_modules/
+# Saída antiga (nomes com hash), substituída por app/. Pode ser apagada.
+dist/

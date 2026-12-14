@@ -68,16 +68,27 @@ public class Folio.Trash : Object, ListModel, NoteContainer {
 	}
 
 	private void load_notebook (TrashedNotebook notebook) {
-		var dir = File.new_for_path (notebook.path);
+		load_folder (notebook, File.new_for_path (notebook.path), "", 0);
+		_loaded_notes.sort ((a, b) => b.time_modified.compare(a.time_modified));
+	}
+
+	private void load_folder (TrashedNotebook notebook, File dir, string folder, int depth) {
 		try {
-			var enumerator = dir.enumerate_children (FileAttribute.STANDARD_NAME + "," + FileAttribute.TIME_MODIFIED + "," + FileAttribute.STANDARD_CONTENT_TYPE + "," + FileAttribute.STANDARD_DISPLAY_NAME, 0);
+			var enumerator = dir.enumerate_children (FileAttribute.STANDARD_NAME + "," + FileAttribute.STANDARD_TYPE + "," + FileAttribute.TIME_MODIFIED + "," + FileAttribute.STANDARD_CONTENT_TYPE + "," + FileAttribute.STANDARD_DISPLAY_NAME, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
 			FileInfo file_info;
 			while ((file_info = enumerator.next_file ()) != null) {
-				var content_type = file_info.get_content_type ();
-				if (content_type == null || (!content_type.has_prefix ("text") && content_type != "application/x-zerosize"))
-					continue;
 				var name = file_info.get_display_name ();
 				if (name[0] == '.')
+					continue;
+				if (file_info.get_file_type () == FileType.DIRECTORY) {
+					if (depth < 12) {
+						var sub = folder == "" ? name : @"$folder/$name";
+						load_folder (notebook, enumerator.get_child (file_info), sub, depth + 1);
+					}
+					continue;
+				}
+				var content_type = file_info.get_content_type ();
+				if (content_type == null || (!content_type.has_prefix ("text") && content_type != "application/x-zerosize"))
 					continue;
 				var dot_i = name.last_index_of (".");
 				if (dot_i == -1)
@@ -89,10 +100,10 @@ public class Folio.Trash : Object, ListModel, NoteContainer {
 					name,
 					extension,
 					notebook,
-					mod_time
+					mod_time,
+					folder
 				));
 			}
-			_loaded_notes.sort ((a, b) => b.time_modified.compare(a.time_modified));
 		} catch (Error e) {}
 	}
 
@@ -139,7 +150,11 @@ public class Folio.Trash : Object, ListModel, NoteContainer {
 		if (!file.query_exists ()) {
 			throw new ProviderError.COULDNT_MOVE (@"Couldn't restore note at $path");
 		}
-		var restore_dir_path = @"$(provider.notes_dir)/$(note.notebook.name)";
+		// Restore into the notebook's (possibly external) folder, at the same
+		// place inside it.
+		var target_notebook = provider.find_notebook (note.notebook.name);
+		var notebook_dir = target_notebook != null ? target_notebook.path : @"$(provider.notes_dir)/$(note.notebook.name)";
+		var restore_dir_path = note.folder == "" ? notebook_dir : @"$notebook_dir/$(note.folder)";
 		var restore_path = @"$restore_dir_path/$(note.file_name)";
 		var restore_file = File.new_for_path (restore_path);
 		if (restore_file.query_exists ()) {
@@ -151,6 +166,7 @@ public class Folio.Trash : Object, ListModel, NoteContainer {
 				restore_dir.make_directory_with_parents ();
 			}
 			file.move (restore_file, 0);
+			if (target_notebook != null) target_notebook.unload ();
 		} catch (Error e) {
 			message (e.message);
 			throw new ProviderError.COULDNT_MOVE (@"Couldn't restore note at $path");

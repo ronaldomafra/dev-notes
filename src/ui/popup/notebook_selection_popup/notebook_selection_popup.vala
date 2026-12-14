@@ -1,7 +1,7 @@
 
 public delegate void Folio.OnNotebookSelected (Notebook notebook);
 
-[GtkTemplate (ui = "/com/toolstack/Folio/popup/notebook_selection_popup.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/popup/notebook_selection_popup.ui")]
 public class Folio.NotebookSelectionPopup : Adw.Dialog {
 
 	[GtkChild]

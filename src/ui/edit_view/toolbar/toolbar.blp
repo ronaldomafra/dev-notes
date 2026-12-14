@@ -1,39 +1,52 @@
 using Gtk 4.0;
 
-StringList heading_types {
-  strings [
-    _("Plain Text"),
-    _("Heading 1"),
-    _("Heading 2"),
-    _("Heading 3"),
-    _("Heading 4"),
-    _("Heading 5"),
-    _("Heading 6"),
-  ]
-}
-
+// Formatting toolbar.
+// It can float over the note (draggable, translucent) or be docked at the
+// top, bottom, left or right of the editor. Orientation and visibility of the
+// drag handle / spacer are switched from code (toolbar.vala).
 template $FolioToolbar : Box {
 
-  Box squeezer {
+  styles ["editor-toolbar"]
 
+  Box drag_handle {
+    tooltip-text: _("Drag to move the toolbar");
+    valign: center;
+    halign: center;
+    styles ["drag-handle"]
+
+    Image {
+      icon-name: "list-drag-handle-symbolic";
+    }
+  }
+
+  ScrolledWindow scroller {
     hexpand: true;
-    vexpand: false;
+    vexpand: true;
+    propagate-natural-width: true;
+    propagate-natural-height: true;
+    hscrollbar-policy: automatic;
+    vscrollbar-policy: never;
 
-    styles ["bottom-toolbar"]
-
-    Box regular_toolbar {
-
+    child: Box bar {
       orientation: horizontal;
-
+      spacing: 2;
       styles ["toolbar"]
 
-      DropDown format_heading_type {
-        model: heading_types;
+      MenuButton heading_button {
+        label: "¶";
+        tooltip-text: _("Heading");
+        always-show-arrow: false;
+        styles ["flat", "heading-button"]
+
+        popover: Popover heading_popover {
+          child: Box heading_box {
+            orientation: vertical;
+            spacing: 2;
+          };
+        };
       }
 
-      Separator {
-        styles ["spacer"]
-      }
+      Separator {}
 
       Button {
         icon-name: "format-text-bold-symbolic";
@@ -59,8 +72,10 @@ template $FolioToolbar : Box {
         action-name: "win.format-highlight";
       }
 
-      Separator {
-        styles ["spacer"]
+      Button {
+        icon-name: "insert-code-symbolic";
+        tooltip-text: _("Insert Code");
+        action-name: "win.insert-code-span";
       }
 
       Button {
@@ -69,10 +84,73 @@ template $FolioToolbar : Box {
         action-name: "win.insert-link";
       }
 
+      Separator {}
+
       Button {
-        icon-name: "insert-code-symbolic";
-        tooltip-text: _("Insert Code");
-        action-name: "win.insert-code-span";
+        icon-name: "view-list-bullet-symbolic";
+        tooltip-text: _("Bulleted List");
+        action-name: "win.format-bullet-list";
+      }
+
+      Button {
+        icon-name: "view-list-ordered-symbolic";
+        tooltip-text: _("Numbered List");
+        action-name: "win.format-numbered-list";
+      }
+
+      Button {
+        icon-name: "checkbox-checked-symbolic";
+        tooltip-text: _("Checklist");
+        action-name: "win.format-checklist";
+      }
+
+      Button {
+        icon-name: "format-quote-symbolic";
+        tooltip-text: _("Quote");
+        action-name: "win.format-quote";
+      }
+
+      Separator {}
+
+      Button {
+        icon-name: "insert-code-block-symbolic";
+        tooltip-text: _("Insert Code Block");
+        action-name: "win.insert-code-block";
+      }
+
+      Button {
+        icon-name: "insert-table-symbolic";
+        tooltip-text: _("Insert Table");
+        action-name: "win.insert-table";
+      }
+
+      Button {
+        icon-name: "insert-image-symbolic";
+        tooltip-text: _("Insert Image");
+        action-name: "win.insert-image";
+      }
+
+      Button {
+        icon-name: "insert-diagram-symbolic";
+        tooltip-text: _("Insert Mermaid Diagram");
+        action-name: "win.insert-mermaid";
+      }
+
+      Button {
+        icon-name: "insert-drawio-symbolic";
+        tooltip-text: _("Insert draw.io Diagram");
+        action-name: "win.insert-drawio";
+      }
+
+      Button {
+        icon-name: "insert-drawing-symbolic";
+        tooltip-text: _("Insert Drawing");
+        action-name: "win.insert-drawing";
+      }
+
+      ToggleButton preview_button {
+        icon-name: "diagram-preview-symbolic";
+        tooltip-text: _("Show Diagram Preview");
       }
 
       Button {
@@ -81,119 +159,162 @@ template $FolioToolbar : Box {
         action-name: "win.insert-horizontal-rule";
       }
 
-      Box {
+      Box spacer {
         hexpand: true;
+        vexpand: true;
       }
 
-      Button {
-        visible: bind template.cheatsheet-enabled;
-        icon-name: "dialog-information-symbolic";
-        tooltip-text: _("Markdown Cheatsheet");
-        action-name: "app.markdown-cheatsheet";
-      }
-    }
+    };
+  }
 
-    Box small_toolbar {
+  // Always visible (outside the scrolled part): page settings.
+  Box fixed_bar {
+    orientation: horizontal;
+    spacing: 2;
+    styles ["toolbar"]
 
-      orientation: horizontal;
-      visible: false;
+    Separator {}
 
-      styles ["toolbar"]
+    MenuButton width_button {
+      icon-name: "text-width-symbolic";
+      tooltip-text: _("Text Width and Margins");
+      styles ["flat"]
 
-      Button {
-        hexpand: true;
-        icon-name: "format-text-bold-symbolic";
-        tooltip-text: _("Bold");
-        action-name: "win.format-bold";
-      }
+      popover: Popover width_popover {
+        child: Box {
+          orientation: vertical;
+          spacing: 6;
+          margin-start: 6;
+          margin-end: 6;
+          margin-top: 6;
+          margin-bottom: 6;
+          width-request: 280;
 
-      Button {
-        hexpand: true;
-        icon-name: "format-text-italic-symbolic";
-        tooltip-text: _("Italic");
-        action-name: "win.format-italic";
-      }
+          Label {
+            label: _("Text Width");
+            xalign: 0;
+            styles ["heading"]
+          }
 
-      MenuButton {
-        hexpand: true;
-        icon-name: "format-text-rich-symbolic";
-        tooltip-text: _("Format");
-        direction: up;
-        popover: Popover {
+          CheckButton limit_width_check {
+            label: _("Limit text width");
+          }
 
-          styles ["custom-popover-menu"]
+          Scale width_scale {
+            orientation: horizontal;
+            draw-value: true;
+            digits: 0;
+            value-pos: right;
+            hexpand: true;
+            adjustment: Adjustment {
+              lower: 300;
+              upper: 2400;
+              step-increment: 10;
+              page-increment: 100;
+            };
+          }
 
-          child: Box {
-            orientation: vertical;
-            spacing: 6;
+          Label {
+            label: _("Side Margins");
+            xalign: 0;
+            margin-top: 6;
+            styles ["heading"]
+          }
 
-            DropDown format_heading_type_mobile {
-              model: heading_types;
-            }
-
-            Separator {}
-
-            Box {
-              orientation: horizontal;
-
-              Button {
-                icon-name: "format-text-bold-symbolic";
-                tooltip-text: _("Bold");
-                action-name: "win.format-bold";
-                styles ["flat", "modelbutton"]
-              }
-
-              Button {
-                icon-name: "format-text-italic-symbolic";
-                tooltip-text: _("Italic");
-                action-name: "win.format-italic";
-                styles ["flat", "modelbutton"]
-              }
-
-              Button {
-                icon-name: "format-text-strikethrough-symbolic";
-                tooltip-text: _("Strikethrough");
-                action-name: "win.format-strikethrough";
-                styles ["flat", "modelbutton"]
-              }
-
-              Button {
-                icon-name: "format-text-highlight-symbolic";
-                tooltip-text: _("Highlight");
-                action-name: "win.format-highlight";
-                styles ["flat", "modelbutton"]
-              }
-            }
-          };
+          Scale margin_scale {
+            orientation: horizontal;
+            draw-value: true;
+            digits: 0;
+            value-pos: right;
+            hexpand: true;
+            adjustment: Adjustment {
+              lower: 0;
+              upper: 400;
+              step-increment: 4;
+              page-increment: 32;
+            };
+          }
         };
-      }
-
-      MenuButton {
-        hexpand: true;
-        icon-name: "insert-object-symbolic";
-        tooltip-text: _("Insert");
-        direction: up;
-        menu-model: insert_menu;
-      }
+      };
     }
-  }
 
+    MenuButton position_button {
+      icon-name: "toolbar-symbolic";
+      tooltip-text: _("Toolbar Position");
+      styles ["flat"]
 
-}
+      popover: Popover position_popover {
+        child: Box {
+          orientation: vertical;
+          spacing: 4;
+          margin-start: 6;
+          margin-end: 6;
+          margin-top: 6;
+          margin-bottom: 6;
+          width-request: 220;
 
-menu insert_menu {
-  section {
-    item (_("Insert Link"), "win.insert-link", "insert-link-symbolic")
-    item (_("Insert Code"), "win.insert-code-span", "insert-code-symbolic")
-    item (_("Insert Horizontal Rule"), "win.insert-horizontal-rule", "horizontal-rule-symbolic")
-  }
-}
+          Label {
+            label: _("Toolbar Position");
+            xalign: 0;
+            styles ["heading"]
+          }
 
-menu format_menu {
-  section {
-    item (_("Bold"), "win.format-bold", "format-text-bold-symbolic")
-    item (_("Italic"), "win.format-italic", "format-text-italic-symbolic")
-    item (_("Strikethrough"), "win.format-strikethrough", "format-text-strikethrough-symbolic")
-    item (_("Highlight"), "win.format-highlight", "format-text-highlight-symbolic")
+          CheckButton pos_floating {
+            label: _("Floating (drag to move)");
+          }
+
+          CheckButton pos_top {
+            label: _("Docked at the top");
+            group: pos_floating;
+          }
+
+          CheckButton pos_bottom {
+            label: _("Docked at the bottom");
+            group: pos_floating;
+          }
+
+          CheckButton pos_left {
+            label: _("Docked on the left");
+            group: pos_floating;
+          }
+
+          CheckButton pos_right {
+            label: _("Docked on the right");
+            group: pos_floating;
+          }
+
+          Label {
+            label: _("Opacity While Floating");
+            xalign: 0;
+            margin-top: 6;
+            styles ["heading"]
+          }
+
+          Scale opacity_scale {
+            orientation: horizontal;
+            draw-value: false;
+            hexpand: true;
+            adjustment: Adjustment {
+              lower: 0.15;
+              upper: 1.0;
+              step-increment: 0.05;
+              page-increment: 0.1;
+            };
+          }
+
+          Button reset_position_button {
+            label: _("Reset Floating Position");
+            margin-top: 6;
+          }
+        };
+      };
+    }
+
+    Button cheatsheet_button {
+      visible: bind template.cheatsheet-enabled;
+      icon-name: "dialog-information-symbolic";
+      tooltip-text: _("Markdown Cheatsheet");
+      action-name: "app.markdown-cheatsheet";
+    }
   }
 }

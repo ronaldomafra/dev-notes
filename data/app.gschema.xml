@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist gettext-domain="notebook">
-	<schema id="com.toolstack.Folio" path="/com/toolstack/Folio/">
+	<schema id="@app_id@" path="@schema_path@/">
     <key name="note-font" type="s">
       <default>''</default>
       <summary>Note Font</summary>
@@ -37,12 +37,12 @@
       <description>Expands the notebook list to include the notebook name</description>
     </key>
     <key name="notes-dir" type="s">
-      <default>'~/.var/app/com.toolstack.Folio/data'</default>
+      <default>'~/.var/app/@app_id@/data'</default>
       <summary>Notes Storage Location</summary>
       <description>Where the notebooks are stored (requires app restart)</description>
     </key>
     <key name="trash-dir" type="s">
-      <default>'~/.var/app/com.toolstack.Folio/data'</default>
+      <default>'~/.var/app/@app_id@/data'</default>
       <summary>Trash Storage Location</summary>
       <description>Where the trash folder is located (requires app restart)</description>
     </key>
@@ -111,20 +111,85 @@
       <summary>Automatic lists</summary>
       <description>Automatically continue unordered or numbered lists in notes</description>
     </key>
+    <key name="toolbar-position" type="s">
+      <choices>
+        <choice value="floating"/>
+        <choice value="top"/>
+        <choice value="bottom"/>
+        <choice value="left"/>
+        <choice value="right"/>
+      </choices>
+      <default>'floating'</default>
+      <summary>Formatting toolbar position</summary>
+      <description>Floating over the note, or docked at the top, bottom, left or right of the editor</description>
+    </key>
+    <key name="toolbar-float-x" type="i">
+      <default>-1</default>
+      <summary>Floating toolbar X position</summary>
+      <description>Horizontal position of the floating toolbar in pixels (-1 = centered)</description>
+    </key>
+    <key name="toolbar-float-y" type="i">
+      <default>-1</default>
+      <summary>Floating toolbar Y position</summary>
+      <description>Vertical position of the floating toolbar in pixels (-1 = near the bottom)</description>
+    </key>
+    <key name="toolbar-opacity" type="d">
+      <range min="0.15" max="1.0"/>
+      <default>0.55</default>
+      <summary>Floating toolbar opacity</summary>
+      <description>Opacity of the floating toolbar while it is not hovered</description>
+    </key>
+    <key name="diagram-editor-ui" type="s">
+      <choices>
+        <choice value="simple"/>
+        <choice value="kennedy"/>
+        <choice value="sketch"/>
+      </choices>
+      <default>"simple"</default>
+      <summary>Diagram editor appearance</summary>
+      <description>simple: whiteboard toolbar (pencil, text, notes); kennedy: classic; sketch: hand-drawn</description>
+    </key>
+    <key name="mermaid-preview" type="b">
+      <default>true</default>
+      <summary>Mermaid preview</summary>
+      <description>Show a live preview of the Mermaid diagrams of the open note</description>
+    </key>
+    <key name="notebook-overview" type="b">
+      <default>true</default>
+      <summary>Notebook overview</summary>
+      <description>When no note is open, show the folders and notes of the notebook as cards</description>
+    </key>
+    <key name="overview-subfolders" type="b">
+      <default>false</default>
+      <summary>Overview includes subfolders</summary>
+      <description>Also list the notes of the subfolders</description>
+    </key>
+    <key name="mermaid-preview-width" type="i">
+      <range min="200" max="2000"/>
+      <default>420</default>
+      <summary>Mermaid preview width</summary>
+      <description>Width of the Mermaid preview pane</description>
+    </key>
+    <key name="note-side-margin" type="i">
+      <range min="0" max="400"/>
+      <default>0</default>
+      <summary>Note side margin</summary>
+      <description>Extra empty space, in pixels, on the left and right of the note text</description>
+    </key>
   </schema>
-  <enum id="com.toolstack.Folio.ThemeVariantEnum">
+  <enum id="@app_id@.ThemeVariantEnum">
     <value nick="default" value="0"/>
     <value nick="force-light" value="1"/>
     <value nick="force-dark" value="2"/>
     <value nick="prefer-light" value="3"/>
     <value nick="prefer-dark" value="4"/>
   </enum>
-  <schema id="com.toolstack.Folio.Theme" path="/com/toolstack/Folio/Theme/">
-    <key name="variant" enum="com.toolstack.Folio.ThemeVariantEnum">
+  <schema id="@app_id@.Theme" path="@schema_path@/Theme/">
+    <key name="variant" enum="@app_id@.ThemeVariantEnum">
       <default>'default'</default>
     </key>
   </schema>
-  <schema id="com.toolstack.Folio.WindowState" path="/com/toolstack/Folio/WindowState/">
+  <schema id="@app_id@.WindowState" path="@schema_path@/WindowState/">
     <key name="width" type="i">
       <default>720</default>
     </key>

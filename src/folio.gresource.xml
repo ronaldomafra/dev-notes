@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/com/toolstack/Folio/">
+  <gresource prefix="/io/github/ronaldomafra/DevNotes/">
     <file alias="style.css">css/style.css</file>
     <file alias="style-dark.css">css/style-dark.css</file>
     <file alias="style-black.css">css/style-black.css</file>
@@ -44,6 +44,14 @@
     <file preprocess="xml-stripblanks">graphics/scalable/actions/reset-symbolic.svg</file>
     <file preprocess="xml-stripblanks">graphics/scalable/actions/stretch-horizontal-symbolic.svg</file>
     <file preprocess="xml-stripblanks">graphics/scalable/actions/toolbar-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">graphics/scalable/actions/format-quote-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">graphics/scalable/actions/insert-table-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">graphics/scalable/actions/insert-code-block-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">graphics/scalable/actions/insert-diagram-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">graphics/scalable/actions/insert-drawio-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">graphics/scalable/actions/insert-drawing-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">graphics/scalable/actions/text-width-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">graphics/scalable/actions/diagram-preview-symbolic.svg</file>
 
     <file preprocess="xml-stripblanks">graphics/scalable/actions/icon-car-symbolic.svg</file>
     <file preprocess="xml-stripblanks">graphics/scalable/actions/icon-code-symbolic.svg</file>
@@ -68,5 +76,8 @@
     <file preprocess="xml-stripblanks">graphics/scalable/actions/icon-toki-pona-symbolic.svg</file>
     <file preprocess="xml-stripblanks">graphics/scalable/actions/icon-travel-symbolic.svg</file>
     <file preprocess="xml-stripblanks">graphics/scalable/actions/icon-work-symbolic.svg</file>
+    <file alias="mermaid/preview.html">mermaid/preview.html</file>
+    <file alias="mermaid/drawio-host.html">mermaid/drawio-host.html</file>
+    <file alias="mermaid/mermaid.min.js" compressed="true">mermaid/mermaid.min.js</file>
   </gresource>
 </gresources>

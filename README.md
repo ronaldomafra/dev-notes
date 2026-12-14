@@ -1,4 +1,12 @@
-# <img src="./data/icons/hicolor/scalable/apps/com.toolstack.Folio.svg" height="64"/> Folio
+# <img src="./data/icons/hicolor/scalable/apps/io.github.ronaldomafra.DevNotes.svg" height="64"/> Dev Notes
+
+> **Fork pessoal do [Folio](https://github.com/toolstack/Folio)** adaptado para uso em desenvolvimento.
+> App ID `io.github.ronaldomafra.DevNotes` — roda lado a lado com o Folio sem compartilhar configurações nem notas.
+> Build local: `./build.flatpak.sh` · Executar: `flatpak run io.github.ronaldomafra.DevNotes` · Planejamento: [docs/BACKLOG.md](docs/BACKLOG.md)
+
+---
+
+## Folio (README original)
 
 ## Take notes in markdown
 

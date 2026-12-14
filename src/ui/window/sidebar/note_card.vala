@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/sidebar/note_card.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/sidebar/note_card.ui")]
 public class Folio.NoteCard : Gtk.Box {
 
 	public Window window { set { this._window = value; } }
@@ -10,11 +10,37 @@ public class Folio.NoteCard : Gtk.Box {
 			if (value != null) {
 				label.label = value.name;
 				var time_string = value.time_modified.format ("%-d %b, %-H:%M").strip ();
-				subtitle.label = _window.window_model.state == WindowModel.State.NOTEBOOK
-					? time_string
-					: @"$(time_string) - $(value.notebook.name)";
+				var model = _window.window_model;
+				if (model.state == WindowModel.State.NOTEBOOK) {
+					// In the folder tree the folder is already visible.
+					subtitle.label = (model.tree_mode || value.folder == "")
+						? time_string
+						: @"$(time_string) - $(value.folder)";
+				} else {
+					var where = value.folder == "" ? value.notebook.name : @"$(value.notebook.name)/$(value.folder)";
+					subtitle.label = @"$(time_string) - $(where)";
+				}
 				extension.label = value.extension;
 				extension.visible = !value.is_markdown;
+
+				// In the folder tree a note takes one line, like a folder:
+				// icon, smaller name and the date on the right.
+				var compact = model.state == WindowModel.State.NOTEBOOK && model.tree_mode;
+				doc_icon.visible = compact;
+				date_inline.visible = compact;
+				// The rename button would take room from the name; double
+				// click or the menu still renames.
+				button_edit.visible = !compact;
+				descrption_box.visible = !compact;
+				if (compact) {
+					date_inline.label = short_date (value.time_modified);
+					if (!value.is_markdown) date_inline.label += " · " + value.extension.up ();
+					label.remove_css_class ("heading");
+					add_css_class ("compact");
+				} else {
+					label.add_css_class ("heading");
+					remove_css_class ("compact");
+				}
 				tooltip_text = value.name;
 				var v = Value (typeof (Note));
 				v.set_object (value);
@@ -48,6 +74,20 @@ public class Folio.NoteCard : Gtk.Box {
 	[GtkChild] unowned Gtk.Button button_apply;
 	[GtkChild] unowned Gtk.Label subtitle;
 	[GtkChild] unowned Gtk.Label extension;
+	[GtkChild] unowned Gtk.Image doc_icon;
+	[GtkChild] unowned Gtk.Label date_inline;
+	[GtkChild] unowned Gtk.Box descrption_box;
+
+	// "19:35" today, "10 Dec" this year, "10 Dec 2025" before.
+	public static string short_date (DateTime t) {
+		var now = new DateTime.now_local ();
+		var local = t.to_local ();
+		if (local.get_year () == now.get_year () && local.get_day_of_year () == now.get_day_of_year ())
+			return local.format ("%H:%M");
+		if (local.get_year () == now.get_year ())
+			return local.format ("%-d %b").strip ();
+		return local.format ("%-d %b %Y").strip ();
+	}
 
 	private Gtk.DragSource drag_controller;
 
@@ -136,6 +176,7 @@ public class Folio.NoteCard : Gtk.Box {
 	public void request_rename () {
 		entry.buffer.set_text (_note.file_name.data);
 		entry.visible = true;
+		button_edit.visible = false;
 		entry.grab_focus_without_selecting ();
 		_window.notify["focus-widget"].connect (maybe_exit_rename);
 		button_apply.clicked.connect (rename);
@@ -157,6 +198,7 @@ public class Folio.NoteCard : Gtk.Box {
 
 	private void exit_rename () {
 		entry.visible = false;
+		button_edit.visible = !has_css_class ("compact");
 		_window.notify["focus-widget"].disconnect (maybe_exit_rename);
 	}
 

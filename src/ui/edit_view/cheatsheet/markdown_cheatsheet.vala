@@ -16,7 +16,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-[GtkTemplate (ui = "/com/toolstack/Folio/markdown_cheatsheet.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/markdown_cheatsheet.ui")]
 public class Folio.MarkdownCheatsheet : Adw.Dialog {
 
 	[GtkChild]
@@ -34,7 +34,7 @@ public class Folio.MarkdownCheatsheet : Adw.Dialog {
 		try {
 			var buffer = new GtkMarkdown.Buffer ();
 			buffer.text = (string) resources_lookup_data (
-				"/com/toolstack/Folio/markdown_cheatsheet.md",
+				"/io/github/ronaldomafra/DevNotes/markdown_cheatsheet.md",
 				ResourceLookupFlags.NONE
 			).get_data ();
 			text_view.buffer = buffer;

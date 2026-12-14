@@ -120,6 +120,17 @@ template $FolioPreferencesWindow : Adw.PreferencesDialog {
       }
       Adw.ActionRow {
 
+        title: _("Notebook overview");
+        subtitle: _("When no note is open, shows the folders and notes of the notebook as cards");
+        icon-name: "view-grid-symbolic";
+        activatable-widget: notebook_overview;
+
+        Switch notebook_overview {
+          valign: center;
+        }
+      }
+      Adw.ActionRow {
+
         title: _("Enable Toolbar");
         subtitle: _("Displays the formatting toolbar at the bottom of the note");
         icon-name: "toolbar-symbolic";

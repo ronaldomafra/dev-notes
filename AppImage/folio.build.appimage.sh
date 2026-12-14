@@ -37,7 +37,7 @@ glib-compile-schemas .
 cd $ROOTDIR/build
 
 # Create the appimage
-linuxdeploy --appdir=. -d usr/local/share/applications/com.toolstack.Folio.desktop  -i usr/local/share/icons/hicolor/scalable/apps/com.toolstack.Folio.svg -e usr/local/bin/com.toolstack.Folio --custom-apprun=../AppRun.shim --output appimage
+linuxdeploy --appdir=. -d usr/local/share/applications/io.github.ronaldomafra.DevNotes.desktop  -i usr/local/share/icons/hicolor/scalable/apps/io.github.ronaldomafra.DevNotes.svg -e usr/local/bin/io.github.ronaldomafra.DevNotes --custom-apprun=../AppRun.shim --output appimage
 
 # Move the appimage up one level.
 mv Folio-x86_64.AppImage ..

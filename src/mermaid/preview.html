@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    font-family: system-ui, sans-serif;
+    font-size: 13px;
+  }
+  body { padding: 12px; }
+  body.dark { color: #ddd; }
+  body.light { color: #333; }
+  #empty {
+    opacity: .6;
+    text-align: center;
+    margin-top: 40px;
+  }
+  .diagram {
+    position: relative;
+    margin: 0 0 14px 0;
+    padding: 10px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+  }
+  body.dark .diagram { background: rgba(255, 255, 255, .04); }
+  body.light .diagram { background: rgba(0, 0, 0, .03); }
+  .diagram.active { border-color: var(--accent, #3584e4); }
+  .diagram .content { text-align: center; overflow-x: auto; }
+  .diagram .content svg { max-width: 100%; height: auto; }
+  .diagram.has-error .content { opacity: .35; }
+  .diagram .error {
+    display: none;
+    margin-top: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(224, 27, 36, .15);
+    color: #e01b24;
+    font-family: monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    text-align: left;
+  }
+  body.dark .diagram .error { color: #ff7b63; }
+  .diagram.has-error .error { display: block; }
+  .diagram .tools {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: none;
+    gap: 4px;
+  }
+  .diagram:hover .tools { display: flex; }
+  .diagram .tools button {
+    font: inherit;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    background: rgba(127, 127, 127, .25);
+    color: inherit;
+  }
+  .diagram .tools button:hover { background: rgba(127, 127, 127, .45); }
+  .label { font-size: 11px; opacity: .55; margin-bottom: 4px; text-align: left; }
+  /* Editable drawings (.drawio.svg / .excalidraw.svg): shown as images. */
+  .diagram.image .content img { max-width: 100%; height: auto; border-radius: 4px; }
+  .diagram.image .tools button[data-act="copy"],
+  .diagram.image .tools button[data-act="save"] { display: none; }
+</style>
+<script>
+  window.__errors = [];
+  window.addEventListener("error", (e) => {
+    window.__errors.push((e.message || "error") + " @ " + (e.filename || (e.target && e.target.src) || "") + ":" + (e.lineno || ""));
+  }, true);
+</script>
+<!-- mermaid.js is injected by Dev Notes (WebKit user script). -->
+</head>
+<body class="light">
+<div id="empty"></div>
+<div id="root"></div>
+<script>
+"use strict";
+
+let seq = 0;
+let theme = null;
+let strings = { empty: "", edit: "Edit", copy: "Copy SVG", save: "Save SVG", diagram: "Diagram %d" };
+const cache = new Map();
+
+function post(message) {
+  try {
+    window.webkit.messageHandlers.devnotes.postMessage(message);
+  } catch (e) {}
+}
+
+function setTheme(dark) {
+  const t = dark ? "dark" : "default";
+  document.body.className = dark ? "dark" : "light";
+  if (t === theme) return;
+  theme = t;
+  cache.clear();
+  const config = {
+    startOnLoad: false,
+    theme: dark ? "base" : "default",
+    securityLevel: "strict",
+    fontFamily: "system-ui, sans-serif",
+  };
+  if (dark) {
+    // Mermaid's dark theme is quite dim on a dark background.
+    config.themeVariables = {
+      darkMode: true,
+      background: "#242424",
+      mainBkg: "#2c4766",
+      nodeBorder: "#78a3d4",
+      clusterBkg: "#2a2a35",
+      primaryColor: "#2c4766",
+      primaryTextColor: "#f2f2f2",
+      primaryBorderColor: "#78a3d4",
+      secondaryColor: "#3d3a5c",
+      tertiaryColor: "#2f4a3a",
+      lineColor: "#c8c8c8",
+      textColor: "#e8e8e8",
+      edgeLabelBackground: "#3a3a3a",
+    };
+  }
+  mermaid.initialize(config);
+  for (const el of document.querySelectorAll(".diagram")) el.dataset.code = "";
+}
+
+function makeDiagram(index) {
+  const el = document.createElement("div");
+  el.className = "diagram";
+  el.dataset.index = index;
+  el.innerHTML =
+    '<div class="label"></div><div class="content"></div><div class="error"></div>' +
+    '<div class="tools"><button data-act="edit"></button><button data-act="copy"></button><button data-act="save"></button></div>';
+  el.addEventListener("click", (ev) => {
+    const act = ev.target && ev.target.dataset ? ev.target.dataset.act : null;
+    const i = el.dataset.index;
+    if (act === "edit") {
+      ev.stopPropagation();
+      post("edit:" + i);
+      return;
+    }
+    if (act) {
+      ev.stopPropagation();
+      const svg = el.querySelector(".content svg");
+      if (svg) post(act + ":" + i + ":" + svg.outerHTML);
+      return;
+    }
+    post("jump:" + i);
+  });
+  return el;
+}
+
+function errorText(e) {
+  let msg = (e && (e.message || e.str)) ? (e.message || e.str) : String(e);
+  return msg.replace(/^\s+|\s+$/g, "");
+}
+
+async function renderOne(code, id) {
+  if (cache.has(code)) return cache.get(code);
+  try {
+    await mermaid.parse(code);
+    const { svg } = await mermaid.render(id, code);
+    cache.set(code, svg);
+    if (cache.size > 200) cache.delete(cache.keys().next().value);
+    return svg;
+  } finally {
+    // mermaid leaves its temporary container behind on errors.
+    for (const x of document.querySelectorAll("#" + id + ", #d" + id)) x.remove();
+  }
+}
+
+// data: { dark, active, blocks: [code…], strings }
+async function devnotesUpdate(data) {
+  const my = ++seq;
+  if (data.strings) strings = data.strings;
+  setTheme(!!data.dark);
+
+  const root = document.getElementById("root");
+  const blocks = data.blocks || [];
+  document.getElementById("empty").textContent = blocks.length === 0 ? strings.empty : "";
+
+  while (root.children.length > blocks.length) root.lastElementChild.remove();
+  while (root.children.length < blocks.length) root.appendChild(makeDiagram(root.children.length));
+
+  for (let i = 0; i < blocks.length; i++) {
+    const el = root.children[i];
+    el.querySelector(".label").textContent = strings.diagram.replace("%d", i + 1);
+    const [edit, copy, save] = el.querySelectorAll(".tools button");
+    edit.textContent = strings.edit;
+    copy.textContent = strings.copy;
+    save.textContent = strings.save;
+
+    const item = blocks[i];
+    if (item !== null && typeof item === "object") {
+      // Editable drawing linked from the note.
+      el.classList.add("image");
+      el.querySelector(".label").textContent = item.name;
+      const key = "img:" + item.key;
+      if (el.dataset.code === key) continue;
+      el.dataset.code = key;
+      if (item.src) {
+        el.querySelector(".content").innerHTML = "";
+        const img = document.createElement("img");
+        img.src = item.src;
+        img.alt = item.name;
+        el.querySelector(".content").appendChild(img);
+        el.classList.remove("has-error");
+      } else {
+        el.querySelector(".content").innerHTML = "";
+        el.querySelector(".error").textContent = (strings.missing || "%s").replace("%s", item.name);
+        el.classList.add("has-error");
+      }
+      continue;
+    }
+    el.classList.remove("image");
+    const code = item;
+    if (el.dataset.code === code) continue;
+    try {
+      const svg = await renderOne(code, "devnotes-m" + my + "-" + i);
+      if (my !== seq) return;
+      el.querySelector(".content").innerHTML = svg;
+      el.classList.remove("has-error");
+    } catch (e) {
+      if (my !== seq) return;
+      // Keep the last good drawing (dimmed) while the code is being edited.
+      el.querySelector(".error").textContent = errorText(e);
+      el.classList.add("has-error");
+    }
+    el.dataset.code = code;
+  }
+  devnotesSetActive(data.active);
+}
+
+function devnotesSetActive(index) {
+  const root = document.getElementById("root");
+  for (const el of root.children) {
+    const on = Number(el.dataset.index) === index;
+    el.classList.toggle("active", on);
+    if (on) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+function devnotesSetAccent(color) {
+  document.documentElement.style.setProperty("--accent", color);
+}
+
+window.addEventListener("load", () => post("ready"));
+</script>
+</body>
+</html>

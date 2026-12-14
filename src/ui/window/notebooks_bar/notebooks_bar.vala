@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/notebooks_bar.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/notebooks_bar.ui")]
 public class Folio.NotebooksBar : Gtk.Box {
 
 	public bool paned { get; set; default = false; }

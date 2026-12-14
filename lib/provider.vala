@@ -62,11 +62,31 @@ public class Folio.Provider : Object, ListModel {
 		}
 	}
 
+	public Notebook? find_notebook (string name) {
+		if (_notebooks == null) return null;
+		foreach (var nb in _notebooks) {
+			if (nb.name == name) return nb;
+		}
+		return null;
+	}
+
+	// True if a notebook called `name` exists (or would clash with a folder
+	// in the notes directory).
+	public bool notebook_name_taken (string name, Notebook? except = null) {
+		var existing = find_notebook (name);
+		if (existing != null && existing != except) return true;
+		if (except != null && except.name == name) return false;
+		return File.new_for_path (@"$notes_dir/$name").query_exists ();
+	}
+
 	public Notebook new_notebook (NotebookInfo info) throws ProviderError {
+		if (info.is_external) {
+			return new_external_notebook (info);
+		}
 		var path = @"$notes_dir/$(info.name)";
 		var file = File.new_for_path (path);
 
-		if (file.query_exists ()) {
+		if (file.query_exists () || find_notebook (info.name) != null) {
 			throw new ProviderError.ALREADY_EXISTS (@"Notebook at $path already exists");
 		}
 		try {
@@ -81,7 +101,58 @@ public class Folio.Provider : Object, ListModel {
 		return notebook;
 	}
 
+	private Notebook new_external_notebook (NotebookInfo info) throws ProviderError {
+		if (notebook_name_taken (info.name)) {
+			throw new ProviderError.ALREADY_EXISTS (@"Notebook $(info.name) already exists");
+		}
+		info.custom_path = normalize_path (info.custom_path);
+		ensure_external_folder (info.custom_path);
+		var notebook = new LocalNotebook (this, info);
+		_notebooks.add (notebook);
+		save_external_notebooks ();
+		items_changed (_notebooks.size - 1, 0, 1);
+		return notebook;
+	}
+
+	private void ensure_external_folder (string path) throws ProviderError {
+		var dir = File.new_for_path (path);
+		var type = dir.query_file_type (0);
+		if (type == FileType.DIRECTORY) return;
+		if (type != FileType.UNKNOWN) {
+			throw new ProviderError.COULDNT_CREATE_FILE (@"$path isn't a folder");
+		}
+		try {
+			dir.make_directory_with_parents ();
+		} catch (Error e) {
+			throw new ProviderError.COULDNT_CREATE_FILE (@"Couldn't create folder $path: $(e.message)");
+		}
+	}
+
+	public static string normalize_path (string path) {
+		var p = FileUtils.expand_home_directory (path.strip ());
+		var f = File.new_for_path (p);
+		var r = f.get_path () ?? p;
+		while (r.length > 1 && r.has_suffix ("/")) r = r.substring (0, r.length - 1);
+		return r;
+	}
+
 	public void change_notebook (Notebook notebook, NotebookInfo info) throws ProviderError {
+		if (notebook.is_external) {
+			if (notebook.name != info.name && notebook_name_taken (info.name, notebook)) {
+				throw new ProviderError.ALREADY_EXISTS (@"Notebook $(info.name) already exists");
+			}
+			info.custom_path = normalize_path (info.custom_path ?? notebook.path);
+			ensure_external_folder (info.custom_path);
+			var path_changed = info.custom_path != notebook.path;
+			((LocalNotebook) notebook).change (this, info);
+			if (path_changed) notebook.unload ();
+			save_external_notebooks ();
+			int j = _notebooks.index_of (notebook);
+			items_changed (j, 1, 1);
+			return;
+		}
+
+		info.custom_path = null;
 		var path = @"$notes_dir/$(info.name)";
 
 		if (notebook.name != info.name) {
@@ -90,7 +161,7 @@ public class Folio.Provider : Object, ListModel {
 				var original_path = lnb.path;
 				var original_file = File.new_for_path (original_path);
 				var file = File.new_for_path (path);
-				if (file.query_exists ()) {
+				if (file.query_exists () || find_notebook (info.name) != null) {
 					throw new ProviderError.ALREADY_EXISTS (@"Notebook at $path already exists");
 				}
 				try {
@@ -107,6 +178,15 @@ public class Folio.Provider : Object, ListModel {
 	}
 
 	public void delete_notebook (Notebook notebook) throws ProviderError {
+		if (notebook.is_external) {
+			// Never touch the files of an external folder: just forget it.
+			int j = _notebooks.index_of (notebook);
+			_notebooks.remove_at (j);
+			save_external_notebooks ();
+			items_changed (j, 1, 0);
+			return;
+		}
+
 		var lnb = notebook as LocalNotebook;
 		var path = "";
 
@@ -150,13 +230,8 @@ public class Folio.Provider : Object, ListModel {
 				var orig_file = enumerator.get_child (file_info);
 				var trashed_file = File.new_for_path (@"$trashed_nb_path/$name");
 
-				// If the child is a directory (aka .config) and it already exists in the trash,
-				// remove it recursively before moving the new child into position.
-				if (orig_file.query_file_type(FileQueryInfoFlags.NOFOLLOW_SYMLINKS) == FileType.DIRECTORY && trashed_file.query_exists ()) {
-					FileUtils.recursive_delete (trashed_file);
-				}
-
-				orig_file.move (trashed_file, FileCopyFlags.OVERWRITE);
+				// Folders are merged into the ones already in the trash.
+				FileUtils.move_tree (orig_file, trashed_file);
 			}
 		} catch (Error e) {
 			throw new ProviderError.COULDNT_DELETE (@"Couldn't move notebook from $path, to $trashed_nb_path");
@@ -177,6 +252,7 @@ public class Folio.Provider : Object, ListModel {
 
 	public void load () {
 		_notebooks = list_directory (notes_dir);
+		load_external_notebooks (_notebooks);
 		var settings = new Settings (Config.APP_ID);
 		sort_notebooks (settings.get_int ("notebook-sort-order"));
 		items_changed (0, 0, _notebooks.size);
@@ -216,6 +292,9 @@ public class Folio.Provider : Object, ListModel {
 				if (disable_hidden_trash && name == "Trash") continue;
 				if (name[0] == '.') continue;
 				if (name == ".trash" || name== "Trash") continue;
+				// The default notes dir is the app's data dir: skip folders that
+				// libraries (e.g. WebKit) keep there.
+				if (name == Config.APP_ID) continue;
 				var path = @"$notes_dir/$name";
 				notebooks.add (new LocalNotebook (
 					this,
@@ -296,6 +375,82 @@ public class Folio.Provider : Object, ListModel {
 			} catch (Error e) {
 				error (@"update_data failed: $(e.message)\n");
 			}
+		}
+	}
+
+	/*
+	 * External notebooks: folders anywhere on disk. Their metadata lives in
+	 * the app's config dir so the folder itself is left untouched.
+	 */
+
+	public static string external_registry_path () {
+		return Path.build_filename (Environment.get_user_config_dir (), "dev-notes", "external-notebooks.ini");
+	}
+
+	private void load_external_notebooks (ArrayList<Notebook> notebooks) {
+		var kf = new KeyFile ();
+		try {
+			kf.load_from_file (external_registry_path (), KeyFileFlags.NONE);
+		} catch (Error e) {
+			return; // No external notebooks yet.
+		}
+		foreach (var group in kf.get_groups ()) {
+			try {
+				var name = kf.get_string (group, "name");
+				var path = kf.get_string (group, "path");
+				var duplicate = false;
+				foreach (var nb in notebooks) {
+					if (nb.name == name) { duplicate = true; break; }
+				}
+				if (duplicate) {
+					warning ("External notebook \"%s\" ignored: name already used", name);
+					continue;
+				}
+				var color = default_color;
+				if (kf.has_key (group, "color")) {
+					var rgba = Gdk.RGBA ();
+					if (rgba.parse (kf.get_string (group, "color"))) color = rgba;
+				}
+				var icon_type = kf.has_key (group, "icon_type")
+					? NotebookIconType.from_string (kf.get_string (group, "icon_type"))
+					: NotebookIconType.DEFAULT;
+				var icon_name = kf.has_key (group, "icon_name") ? kf.get_string (group, "icon_name") : null;
+				var label = kf.has_key (group, "custom_icon_label") ? kf.get_string (group, "custom_icon_label") : null;
+				DateTime time = new DateTime.now_local ();
+				if (kf.has_key (group, "modified")) {
+					var t = new DateTime.from_unix_local (kf.get_int64 (group, "modified"));
+					if (t != null) time = t;
+				}
+				notebooks.add (new LocalNotebook (this, new NotebookInfo (name, color, icon_type, icon_name, time, label, path)));
+			} catch (Error e) {
+				warning ("Invalid external notebook entry %s: %s", group, e.message);
+			}
+		}
+	}
+
+	private void save_external_notebooks () throws ProviderError {
+		var kf = new KeyFile ();
+		var i = 0;
+		foreach (var nb in _notebooks) {
+			if (!nb.is_external) continue;
+			var group = @"notebook-$i";
+			i++;
+			var info = nb.info;
+			kf.set_string (group, "name", info.name);
+			kf.set_string (group, "path", info.custom_path);
+			kf.set_string (group, "color", info.color.to_string ());
+			kf.set_string (group, "icon_type", info.icon_type.to_string ());
+			if (info.icon_name != null) kf.set_string (group, "icon_name", info.icon_name);
+			if (info.custom_icon_label != null) kf.set_string (group, "custom_icon_label", info.custom_icon_label);
+			kf.set_int64 (group, "modified", info.time_modified.to_unix ());
+		}
+		try {
+			var file = File.new_for_path (external_registry_path ());
+			var dir = file.get_parent ();
+			if (!dir.query_exists ()) dir.make_directory_with_parents ();
+			kf.save_to_file (file.get_path ());
+		} catch (Error e) {
+			throw new ProviderError.COULDNT_CREATE_FILE (@"Couldn't save external notebooks: $(e.message)");
 		}
 	}
 

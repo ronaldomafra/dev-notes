@@ -73,6 +73,36 @@ namespace FileUtils {
 		} catch (Error e) {}
 	}
 
+	// Moves `src` (file or directory) to `dest`, merging into existing
+	// directories and overwriting existing files.
+	public void move_tree (File src, File dest) throws Error {
+		var parent = dest.get_parent ();
+		if (parent != null && !parent.query_exists ()) parent.make_directory_with_parents ();
+
+		if (src.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS) != FileType.DIRECTORY) {
+			src.move (dest, FileCopyFlags.OVERWRITE | FileCopyFlags.NOFOLLOW_SYMLINKS);
+			return;
+		}
+
+		if (!dest.query_exists ()) {
+			try {
+				// Same filesystem: a plain rename.
+				src.move (dest, FileCopyFlags.NOFOLLOW_SYMLINKS);
+				return;
+			} catch (Error e) {
+				dest.make_directory_with_parents ();
+			}
+		}
+
+		var enumerator = src.enumerate_children (FileAttribute.STANDARD_NAME, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+		FileInfo info;
+		while ((info = enumerator.next_file ()) != null) {
+			move_tree (enumerator.get_child (info), dest.get_child (info.get_name ()));
+		}
+		enumerator.close ();
+		src.@delete ();
+	}
+
 	// Expand the ~ operator in file names/paths.
 	public string expand_home_directory (string path) {
 		if (path[0] == '~') {

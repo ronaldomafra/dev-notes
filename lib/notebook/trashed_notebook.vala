@@ -29,7 +29,11 @@ public class Folio.TrashedNotebook : Object, ListModel, NoteContainer, Notebook 
 
 	public void sort_notes (int note_sort_order) {}
 
-	public Note new_note (string name, string extension) throws ProviderError {
+	public Gee.List<string> folders {
+		owned get { return new Gee.ArrayList<string> (); }
+	}
+
+	public Note new_note (string name, string extension, string folder) throws ProviderError {
 		error ("Can't create notes in trash");
 	}
 

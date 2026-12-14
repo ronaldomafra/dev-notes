@@ -1,5 +1,5 @@
 project(
-  'com.toolstack.Folio',
+  'io.github.ronaldomafra.DevNotes',
   ['c', 'vala'],
   version: '26.01',
   meson_version: '>= 0.59.4',
@@ -26,6 +26,11 @@ subdir('po')
 subdir('data')
 subdir('src')
 subdir('search-provider')
+
+# Editores embutidos (sem internet): draw.io enxuto e Excalidraw.
+web_dir = get_option('datadir') / 'dev-notes' / 'web'
+install_subdir('web/drawio', install_dir: web_dir)
+install_subdir('web/excalidraw/app', install_dir: web_dir / 'excalidraw', strip_directory: true)
 
 gnome.post_install(
   glib_compile_schemas: true,

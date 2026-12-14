@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/sidebar/create_popup.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/sidebar/create_popup.ui")]
 public class Folio.NoteCreatePopup : Adw.Dialog {
 
 	[GtkChild]

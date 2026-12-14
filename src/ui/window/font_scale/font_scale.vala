@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/font_scale.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/font_scale.ui")]
 public class Folio.FontScale : Gtk.Box {
 
 	[GtkChild] unowned Gtk.Button dec;

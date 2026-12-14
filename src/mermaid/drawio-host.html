@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Diagrama</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<iframe id="f"></iframe>
+<script>
+// Dev Notes — ponte entre o app e o draw.io embutido (modo embed, protocolo json).
+//   app → página: DevNotes.load({ svg | mermaid }), DevNotes.save()
+//   página → app: { event: "ready" | "loaded" | "changed" | "exit" } | { event: "save", svg }
+(function () {
+  "use strict";
+  const params = new URLSearchParams(location.search);
+  const f = document.getElementById("f");
+  const q = new URLSearchParams({
+    embed: "1", proto: "json", spin: "1",
+    lang: params.get("lang") || "pt-br",
+    dark: params.get("dark") || "0",
+    // simple = quadro branco (lápis, texto, notas à esquerda); kennedy = clássico;
+    // sketch = traço à mão.
+    ui: params.get("ui") || "simple",
+    noSaveBtn: "1", noExitBtn: "1", saveAndExit: "0",
+    libraries: "1", configure: "1",
+  });
+  f.src = "index.html?" + q.toString();
+
+  function post(m) {
+    const text = JSON.stringify(m);
+    try { window.webkit.messageHandlers.devnotes.postMessage(text); }
+    catch (e) { console.log("[devnotes]", text); }
+  }
+  function send(m) { f.contentWindow.postMessage(JSON.stringify(m), "*"); }
+
+  function decode(data) {
+    if (!data) return "";
+    if (!data.startsWith("data:")) return data;
+    const i = data.indexOf(",");
+    const head = data.substring(0, i), body = data.substring(i + 1);
+    if (!head.endsWith(";base64")) return decodeURIComponent(body);
+    const bin = atob(body);
+    const bytes = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+    return new TextDecoder().decode(bytes);
+  }
+
+  // O .drawio.svg guarda o diagrama editável no atributo "content".
+  function xmlFromSvg(svg) {
+    try {
+      const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+      return doc.documentElement.getAttribute("content") || "";
+    } catch (e) { return ""; }
+  }
+
+  // O export "xmlsvg" do draw.io sempre comprime o diagrama; aqui ele volta a
+  // ser XML puro (legível e com diff no git). O draw.io abre os dois formatos.
+  function plainMxfile(xml) {
+    const doc = new DOMParser().parseFromString(xml, "text/xml");
+    for (const d of doc.querySelectorAll("diagram")) {
+      if (d.querySelector("mxGraphModel")) continue;
+      const text = d.textContent.trim();
+      if (!text) continue;
+      const model = new DOMParser().parseFromString(f.contentWindow.Graph.decompress(text), "text/xml");
+      d.textContent = "";
+      d.appendChild(doc.importNode(model.documentElement, true));
+    }
+    doc.documentElement.removeAttribute("compressed");
+    return new XMLSerializer().serializeToString(doc);
+  }
+  function uncompress(svg) {
+    try {
+      const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+      const root = doc.documentElement;
+      const content = root.getAttribute("content");
+      if (!content) return svg;
+      root.setAttribute("content", plainMxfile(content));
+      return new XMLSerializer().serializeToString(doc);
+    } catch (e) { return svg; }
+  }
+
+  let lastXml = "";
+
+  // Alterações: escuta o modelo do diagrama direto (o evento "autosave" do modo
+  // embed não vem quando o diagrama nasceu de um Mermaid).
+  function watchChanges() {
+    const w = f.contentWindow;
+    const ui = w.devnotesUi;
+    if (!ui || ui.__devnotesWatch) return;
+    ui.__devnotesWatch = true;
+    let ignore = true;
+    setTimeout(() => { ignore = false; }, 0);   // a própria carga também muda o modelo
+    ui.editor.graph.model.addListener(w.mxEvent.CHANGE, () => {
+      if (!ignore) post({ event: "changed" });
+    });
+  }
+
+  // Modelo atual, sempre do editor (não do último evento).
+  function currentMxfile() {
+    const ui = f.contentWindow.devnotesUi;
+    try { if (ui) return ui.getFileData(true); } catch (e) {}
+    return lastXml;
+  }
+  window.addEventListener("message", (e) => {
+    if (e.source !== f.contentWindow || typeof e.data !== "string") return;
+    let m;
+    try { m = JSON.parse(e.data); } catch (_) { return; }
+    switch (m.event) {
+      // Diagrama sem compressão dentro do .drawio.svg: legível e com diff no git.
+      case "configure": send({ action: "configure", config: { compressXml: false } }); break;
+      case "init": post({ event: "ready" }); break;
+      case "load": lastXml = m.xml || ""; watchChanges(); post({ event: "loaded" }); break;
+      case "autosave":
+        if (m.xml !== lastXml) { lastXml = m.xml; post({ event: "changed" }); }
+        break;
+      case "save": window.DevNotes.save(); break;   // Ctrl+S dentro do draw.io
+      case "export": post({ event: "save", svg: uncompress(decode(m.data)) }); break;
+      case "exit": post({ event: "exit" }); break;
+    }
+  });
+
+  window.DevNotes = {
+    load(o) {
+      o = o || {};
+      if (o.mermaid) {
+        send({ action: "load", autosave: 1, descriptor: { format: "mermaid", data: o.mermaid } });
+      } else if (o.xml) {
+        send({ action: "load", autosave: 1, xml: o.xml });
+      } else {
+        send({ action: "load", autosave: 1, xml: o.svg ? xmlFromSvg(o.svg) : "" });
+      }
+    },
+    save() { send({ action: "export", format: "xmlsvg", spinKey: "saving" }); },
+    // Modelo atual (para recarregar com outra aparência sem perder nada).
+    currentXml() { return currentMxfile(); },
+    ui() { return f.contentWindow.devnotesUi || null; },
+    // Usado pelo autoteste: o modelo atual, com os diagramas descomprimidos.
+    lastXml() {
+      try {
+        const doc = new DOMParser().parseFromString(currentMxfile(), "text/xml");
+        let out = "";
+        for (const d of doc.querySelectorAll("diagram")) {
+          const inner = d.querySelector("mxGraphModel");
+          out += inner ? new XMLSerializer().serializeToString(inner)
+                       : f.contentWindow.Graph.decompress(d.textContent.trim());
+        }
+        return out || lastXml;
+      } catch (e) { return lastXml; }
+    },
+  };
+})();
+</script>
+</body>
+</html>

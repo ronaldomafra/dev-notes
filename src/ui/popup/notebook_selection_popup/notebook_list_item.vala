@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/popup/notebook_list_item.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/popup/notebook_list_item.ui")]
 public class Folio.NotebookListItem : Gtk.Box {
 
 	[GtkChild]

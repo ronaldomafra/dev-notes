@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/notebook_preview.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/notebook_preview.ui")]
 public class Folio.NotebookPreview : Gtk.Box {
 
 	[GtkChild] private unowned Gtk.Label label;

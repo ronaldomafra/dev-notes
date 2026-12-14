@@ -58,6 +58,13 @@ template $FolioWindow: Adw.ApplicationWindow {
                     }
 
                     [start]
+                    Button button_create_folder {
+                      icon-name: "folder-new-symbolic";
+                      action-name: "app.new-folder";
+                      tooltip-text: _("New Folder");
+                    }
+
+                    [start]
                     Button button_empty_trash {
                       icon-name: "empty-trash-symbolic";
                       action-name: "app.empty-trash";
@@ -221,6 +228,15 @@ template $FolioWindow: Adw.ApplicationWindow {
             }
 
             [overlay]
+            Box overview_container {
+              hexpand: true;
+              vexpand: true;
+              visible: false;
+              orientation: vertical;
+              margin-top: 47;
+            }
+
+            [overlay]
             Revealer headerbar_edit_view_revealer {
               valign: start;
               reveal-child: true;
@@ -274,6 +290,14 @@ template $FolioWindow: Adw.ApplicationWindow {
                   tooltip-text: _("Toggle Sidebar");
                   active: bind leaflet.collapsed inverted;
                   visible: true;
+                }
+
+                [start]
+                Button button_overview {
+                  icon-name: "view-grid-symbolic";
+                  tooltip-text: _("Notebook Overview");
+                  action-name: "app.show-overview";
+                  visible: false;
                 }
 
                 [end]

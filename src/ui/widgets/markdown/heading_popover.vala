@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/markdown/heading_popover.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/markdown/heading_popover.ui")]
 public class GtkMarkdown.HeadingPopover : Gtk.Popover {
 
 	[GtkChild]

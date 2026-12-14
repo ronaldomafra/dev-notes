@@ -13,6 +13,6 @@ jobs:
     - uses: actions/checkout@v4
     - uses: flatpak/flatpak-github-actions/flatpak-builder@v6.3
       with:
-        bundle: Folio.flatpak
-        manifest-path: com.toolstack.Folio.json
+        bundle: DevNotes.flatpak
+        manifest-path: io.github.ronaldomafra.DevNotes.json
         cache-key: flatpak-builder-${{ github.sha }}

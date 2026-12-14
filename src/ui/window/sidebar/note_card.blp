@@ -16,6 +16,13 @@ template $FolioNoteCard : Box {
     hexpand: true;
     orientation: horizontal;
 
+    Image doc_icon {
+      icon-name: "text-x-generic-symbolic";
+      visible: false;
+      margin-end: 8;
+      styles ["note-icon"]
+    }
+
     Label label {
       ellipsize: end;
       visible: bind entry.visible inverted;
@@ -41,10 +48,17 @@ template $FolioNoteCard : Box {
       }
     }
 
+    Label date_inline {
+      visible: false;
+      hexpand: true;
+      halign: end;
+      margin-start: 8;
+      styles ["caption", "dim-label"]
+    }
+
     Button button_edit {
       halign: end;
       icon-name: "document-edit-symbolic";
-      visible: bind entry.visible inverted;
       styles ["edit", "flat"]
     }
   }

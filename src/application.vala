@@ -20,6 +20,11 @@ public class Folio.Application : Adw.Application {
 
 	private ActionEntry[] APP_ACTIONS = {
 		{ "new-note", on_new_note },
+		{ "new-folder", on_new_folder },
+		{ "show-overview", on_show_overview },
+		{ "new-diagram", on_new_diagram },
+		{ "new-drawing", on_new_drawing },
+		{ "open-drawing", on_open_drawing },
 		{ "edit-note", on_edit_note },
 		{ "delete-note", on_delete_note },
 		{ "export-note", on_export_note },
@@ -61,6 +66,8 @@ public class Folio.Application : Adw.Application {
 
 		set_accels_for_action ("app.new-note", {"<primary>n"});
 		set_accels_for_action ("app.new-notebook", {"<primary><shift>n"});
+		set_accels_for_action ("app.new-folder", {"<primary><alt>n"});
+		set_accels_for_action ("app.show-overview", {"<primary><shift>g"});
 
 		set_accels_for_action ("app.edit-note", {"<primary>e"});
 		set_accels_for_action ("app.edit-notebook", {"<primary><shift>e"});
@@ -72,6 +79,12 @@ public class Folio.Application : Adw.Application {
 
 		set_accels_for_action ("win.insert-link", {"<primary>k"});
 		set_accels_for_action ("win.insert-horizontal-rule", {"<primary>Return"});
+		set_accels_for_action ("win.format-bullet-list", {"<primary><shift>l"});
+		set_accels_for_action ("win.format-numbered-list", {"<primary><shift>o"});
+		set_accels_for_action ("win.format-checklist", {"<primary><shift>x"});
+		set_accels_for_action ("win.format-quote", {"<primary><shift>q"});
+		set_accels_for_action ("win.insert-code-block", {"<primary><shift>c"});
+		set_accels_for_action ("win.insert-table", {"<primary><shift>t"});
 
 		set_accels_for_action ("win.toggle-sidebar", {"F9"});
 		set_accels_for_action ("win.search-notes", {"<primary>f"});
@@ -112,6 +125,9 @@ public class Folio.Application : Adw.Application {
 				settings.set_string ("trash-dir", expanded_trash_dir);
 			}
 		}
+
+		var selftest_dir = Environment.get_variable ("DEVNOTES_SELFTEST");
+		if (selftest_dir != null) SelfTest.prepare_settings (selftest_dir);
 
 		// Set the default fonts before anything uses them.
 		set_default_fonts ();
@@ -164,7 +180,15 @@ public class Folio.Application : Adw.Application {
 		// Add a delay before resizing the toolbar for the first time as the window hasn't been
 		// drawn yet.
 		GLib.Timeout.add_once (100, on_default_width_changed);
+
+		var selftest_dir = Environment.get_variable ("DEVNOTES_SELFTEST");
+		if (selftest_dir != null && selftest == null) {
+			selftest = new SelfTest (main_window, selftest_dir);
+			selftest.run.begin ();
+		}
 	}
+
+	private SelfTest? selftest = null;
 
 	private void execute_temp_command () {
 		if (temp_command == null) return;
@@ -188,7 +212,8 @@ public class Folio.Application : Adw.Application {
 	private void on_about_action () {
 		var about = new Adw.AboutDialog ();
 		about.application_icon = Config.APP_ID;
-		about.application_name = "Folio";
+		about.application_name = "Dev Notes";
+		about.comments = "Fork of Folio (https://github.com/toolstack/Folio)";
 		about.developers = {"Greg Ross <greg@toolstack.com>", "Zagura"};
 		about.translator_credits = """
 Albano Battistella
@@ -220,10 +245,10 @@ Zagura
 Sunniva Løvstad
 """;
 		about.translator_credits = about.translator_credits.chomp ().chug ();
-		about.issue_url = "https://github.com/toolstack/Folio/issues";
+		about.issue_url = "https://github.com/ronaldomafra/dev-notes/issues";
 		about.license_type = Gtk.License.GPL_3_0;
 		about.version = Config.VERSION;
-		about.website = "https://github.com/toolstack/Folio";
+		about.website = "https://github.com/ronaldomafra/dev-notes";
 		about.set_release_notes ("""
         <p>Changes:</p>
         <ul>
@@ -287,6 +312,77 @@ Sunniva Løvstad
 			}
 			var name = window_model.generate_new_note_name (0, sel_name);
 			main_window.try_create_note (name);
+		} else {
+			toast (Strings.CREATE_NOTEBOOK_BEFORE_CREATING_NOTE);
+		}
+	}
+
+	// Folder for new drawings: assets/ next to the open note (or notebook root).
+	private string? drawings_folder () {
+		if (window_model == null) return null;
+		if (window_model.note != null)
+			return Path.build_filename (Path.get_dirname (window_model.note.path), "assets");
+		if (window_model.notebook != null)
+			return Path.build_filename (window_model.notebook.path, "assets");
+		return null;
+	}
+
+	public DiagramEditorWindow new_drawing_window (DiagramKind kind) {
+		activate ();
+		var editor = new DiagramEditorWindow (main_window, kind, null, null, null);
+		editor.suggested_folder = drawings_folder ();
+		if (window_model != null && window_model.note != null)
+			editor.suggested_name = window_model.note.name + (kind == DiagramKind.DRAWIO ? "-diagrama" : "-desenho");
+		editor.present ();
+		return editor;
+	}
+
+	private void on_new_diagram () {
+		new_drawing_window (DiagramKind.DRAWIO);
+	}
+
+	private void on_new_drawing () {
+		new_drawing_window (DiagramKind.EXCALIDRAW);
+	}
+
+	private void on_open_drawing () {
+		activate ();
+		var filter = new Gtk.FileFilter ();
+		filter.name = _("Diagrams and Drawings");
+		filter.add_pattern ("*.drawio.svg");
+		filter.add_pattern ("*.excalidraw.svg");
+		var filters = new ListStore (typeof (Gtk.FileFilter));
+		filters.append (filter);
+		var dialog = new Gtk.FileDialog () {
+			title = _("Open Diagram or Drawing"),
+			modal = true,
+			filters = filters,
+			default_filter = filter,
+		};
+		var folder = drawings_folder ();
+		if (folder != null && GLib.FileUtils.test (folder, FileTest.IS_DIR))
+			dialog.initial_folder = File.new_for_path (folder);
+		dialog.open.begin (main_window, null, (obj, res) => {
+			try {
+				var file = dialog.open.end (res);
+				if (file == null) return;
+				var editor = DiagramEditorWindow.open_file (main_window, file);
+				editor.present ();
+			} catch (Error e) {
+				if (!(e is Gtk.DialogError)) toast (e.message);
+			}
+		});
+	}
+
+	private void on_show_overview () {
+		activate ();
+		main_window.show_overview ();
+	}
+
+	private void on_new_folder () {
+		activate ();
+		if (window_model.notebook != null) {
+			main_window.request_new_folder ("");
 		} else {
 			toast (Strings.CREATE_NOTEBOOK_BEFORE_CREATING_NOTE);
 		}

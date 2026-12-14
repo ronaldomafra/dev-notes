@@ -1,6 +1,7 @@
 
 lib_sources = files(
   'note.vala',
+  'note_folder.vala',
   'note_container.vala',
   'notebook_info.vala',
   'provider.vala',

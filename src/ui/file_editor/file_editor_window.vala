@@ -1,5 +1,5 @@
 
-[GtkTemplate (ui = "/com/toolstack/Folio/file_editor_window.ui")]
+[GtkTemplate (ui = "/io/github/ronaldomafra/DevNotes/file_editor_window.ui")]
 public class Folio.FileEditorWindow : Adw.ApplicationWindow {
 
 	[GtkChild] unowned Gtk.Label file_title;
@@ -32,7 +32,7 @@ public class Folio.FileEditorWindow : Adw.ApplicationWindow {
 	construct {
 		add_action_entries (ACTIONS, this);
 
-		Gtk.IconTheme.get_for_display (display).add_resource_path ("/com/toolstack/Folio/graphics/");
+		Gtk.IconTheme.get_for_display (display).add_resource_path ("/io/github/ronaldomafra/DevNotes/graphics/");
 	}
 
 	public FileEditorWindow (Application app, File file) {

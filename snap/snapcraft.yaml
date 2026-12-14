@@ -7,7 +7,7 @@ confinement: strict
 parts:
   folio:
     plugin: meson
-    source: https://github.com/toolstack/Folio.git
+    source: https://github.com/ronaldomafra/dev-notes.git
     source-tag: '26.01'
     source-depth: 1
     build-snaps:
@@ -18,26 +18,26 @@ parts:
       snap/folio/current: .
     prime:
       - -snap/folio
-    parse-info: [usr/share/metainfo/com.toolstack.Folio.appdata.xml]
+    parse-info: [usr/share/metainfo/io.github.ronaldomafra.DevNotes.appdata.xml]
 
 slots:
   folio:
     interface: dbus
     bus: session
-    name: com.toolstack.Folio
+    name: io.github.ronaldomafra.DevNotes
 
 apps:
   folio:
-    command: usr/bin/com.toolstack.Folio
-    desktop: usr/share/applications/com.toolstack.Folio.desktop
-    common-id: com.toolstack.Folio
+    command: usr/bin/io.github.ronaldomafra.DevNotes
+    desktop: usr/share/applications/io.github.ronaldomafra.DevNotes.desktop
+    common-id: io.github.ronaldomafra.DevNotes
     extensions: [gnome]
     plugs: &folio
       - home
       - removable-media
   editor:
-    command: usr/bin/com.toolstack.Folio
-    desktop: usr/share/applications/com.toolstack.Folio-editor.desktop
+    command: usr/bin/io.github.ronaldomafra.DevNotes
+    desktop: usr/share/applications/io.github.ronaldomafra.DevNotes-editor.desktop
     extensions: [gnome]
     plugs: *folio
 
