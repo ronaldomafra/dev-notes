@@ -105,7 +105,7 @@ public class Folio.DocShots : Object {
 		}
 
 		put ("Backend/Auth flow.md", AUTH_FLOW);
-		put ("Backend/Database indexes.md", "# Database indexes\n\nAdd a composite index on `(user_id, created_at)` for the timeline query.\n\n- [x] Measure with `EXPLAIN ANALYZE`\n- [ ] Create the index concurrently\n");
+		put ("Backend/Database indexes.md", "# Database indexes\n\nAdd a composite index on `(user_id, created_at)` for the timeline query.\n\n| Table | Index | Status |\n|---|---|---|\n| `posts` | `(user_id, created_at)` | **in review** |\n| `comments` | `(post_id)` | done |\n| `likes` | `(user_id, post_id)` unique | done |\n\n- [x] Measure with `EXPLAIN ANALYZE`\n- [ ] Create the index concurrently\n");
 		put ("Android/Room migrations.md", "# Room migrations\n\nMigration 4 → 5 adds the **updatedAt** column. Use `AutoMigration` when possible.\n\n## Tasks\n\n- [x] Write the migration\n- [ ] Test on a real device\n- [ ] Update the docs\n\n```kotlin\nval MIGRATION_4_5 = object : Migration(4, 5) {}\n```\n");
 		put ("Android/Gradle tips.md", "# Gradle tips\n\nUse the **configuration cache** and version catalogs. Keep build logic in `build-logic/`.\n");
 		put ("Release checklist.md", "# Release checklist\n\n- [x] Bump the version\n- [x] Update the changelog\n- [ ] Tag the release\n- [ ] Publish the Flatpak bundle\n\n> Ship small, ship often.\n");
@@ -196,9 +196,182 @@ public class Folio.DocShots : Object {
 		yield wait (2500);
 		yield main_shot ("06-note-with-drawings");
 
+		yield reading_and_links ();
+		yield table_grid ();
+		yield mcp_note ();
 
 		finish ();
 	}
+
+	private async void close_preview () {
+		new Settings (Config.APP_ID).set_boolean ("mermaid-preview", false);
+		yield wait (300);
+	}
+
+	// Opens a note formatted and waits until the page is drawn.
+	private async void open_reading (Note note) {
+		var drawn = false;
+		var handler = window.editor.reader_rendered.connect (() => drawn = true);
+		new Settings (Config.APP_ID).set_boolean ("open-in-reading-mode", true);
+		model_select (note);
+		for (int i = 0; i < 80 && !drawn; i++) yield wait (100);
+		window.editor.disconnect (handler);
+		if (!window.editor.reading) window.toggle_reading ();
+		yield wait (2500);
+	}
+
+	private void model_select (Note note) {
+		window.window_model.select_note (note);
+		window.navigate_to_edit_view ();
+	}
+
+	// 7. A project's docs folder linked into the notebook, read formatted.
+	private async void reading_and_links () {
+		var src = @"$dir/projects/mobile-app/docs";
+		put_abs (@"$src/README.md", PROJECT_README);
+		put_abs (@"$src/architecture/modules.md", "# Modules\n\nOne Gradle module per feature; `core` holds what is shared.\n");
+		put_abs (@"$src/adr/0001-kotlin-multiplatform.md", "# ADR 0001: Kotlin Multiplatform\n\nShare the domain and data layers between Android and iOS.\n");
+		put_abs (@"$src/adr/0002-offline-sync.md", "# ADR 0002: Offline sync\n\nLocal database first; the server is updated in the background.\n");
+		put_abs (@"$src/guides/release.md", "# Release guide\n\nTag, build and publish.\n");
+		var nb = window.window_model.notebook as LocalNotebook;
+		if (nb == null) return;
+		try {
+			LinkedFolders.add (nb, src, "Mobile app docs");
+		} catch (Error e) {
+			print ("ERROR: link: %s\n", e.message);
+			return;
+		}
+		window.window_model.reload_current_notebook ();
+		yield wait (1500);
+		Note? readme = null;
+		foreach (var n in nb.loaded_notes) if (n.rel_path == "Mobile app docs/README.md") readme = n;
+		if (readme == null) {
+			print ("ERROR: linked README not found\n");
+			return;
+		}
+		yield close_preview ();
+		yield open_reading (readme);
+		shot ("07-reading-linked-folder");
+	}
+
+	// 8. The same kind of table in the editor: a grid until the cursor enters.
+	private async void table_grid () {
+		new Settings (Config.APP_ID).set_boolean ("open-in-reading-mode", false);
+		var note = find_note ("Database indexes");
+		if (note == null) return;
+		model_select (note);
+		yield wait (1200);
+		if (window.editor.reading) window.toggle_reading ();
+		var buffer = window.window_model.current_buffer;
+		Gtk.TextIter start;
+		buffer.get_start_iter (out start);
+		buffer.place_cursor (start);
+		yield wait (1500);
+		shot ("08-table-grid-editor");
+	}
+
+	// 9. A note and a draw.io diagram made by an agent: the real devnotes-mcp
+	// server, called the way Claude Code or Codex call it.
+	private async void mcp_note () {
+		try {
+			var launcher = new SubprocessLauncher (SubprocessFlags.STDIN_PIPE | SubprocessFlags.STDOUT_PIPE);
+			launcher.setenv ("DEVNOTES_NOTES_DIR", @"$dir/data", true);
+			launcher.setenv ("DEVNOTES_CONFIG_HOME", @"$dir/config", true);
+			launcher.setenv ("DEVNOTES_CACHE_HOME", @"$dir/cache", true);
+			var proc = launcher.spawnv ({ "devnotes-mcp" });
+			var input = proc.get_stdin_pipe ();
+			var output = new DataInputStream (proc.get_stdout_pipe ());
+			int id = 0;
+			string[] calls = {
+				"""{"jsonrpc":"2.0","id":ID,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"docshots","version":"1"}}}""",
+				"""{"jsonrpc":"2.0","method":"notifications/initialized"}""",
+				"""{"jsonrpc":"2.0","id":ID,"method":"tools/call","params":{"name":"create_note","arguments":{"notebook":"My Project","path":"Backend/Payment flow.md","content":""" + jstr (PAYMENT_NOTE) + "}}}",
+				"""{"jsonrpc":"2.0","id":ID,"method":"tools/call","params":{"name":"create_diagram","arguments":{"notebook":"My Project","path":"Backend/Payment flow.md","caption":"Payment flow","after_heading":"Flow","mermaid":""" + jstr (PAYMENT_DIAGRAM) + "}}}",
+			};
+			foreach (var call in calls) {
+				var notify = !call.contains ("\"id\":ID");
+				var line = notify ? call : call.replace ("\"id\":ID", @"\"id\":$(++id)");
+				yield input.write_all_async ((line + "\n").data, Priority.DEFAULT, null, null);
+				if (notify) continue;
+				var reply = yield output.read_line_async ();
+				print ("INFO: mcp %d -> %s\n", id, reply == null ? "(none)" : reply.substring (0, int.min (reply.length, 160)));
+			}
+			yield input.close_async ();
+			yield proc.wait_async ();
+		} catch (Error e) {
+			print ("ERROR: mcp: %s\n", e.message);
+			return;
+		}
+		yield wait (2500);
+		window.window_model.reload_current_notebook ();
+		yield wait (1000);
+		var note = find_note ("Payment flow");
+		if (note == null) {
+			print ("ERROR: the agent's note is missing\n");
+			return;
+		}
+		yield open_reading (note);
+		shot ("09-mcp-agent-note");
+	}
+
+	private static string jstr (string s) {
+		var node = new Json.Node (Json.NodeType.VALUE);
+		node.set_string (s);
+		return Json.to_string (node, false);
+	}
+
+	private void put_abs (string path, string text) {
+		DirUtils.create_with_parents (Path.get_dirname (path), 0755);
+		try {
+			GLib.FileUtils.set_contents (path, text);
+		} catch (Error e) {
+			print ("ERROR: %s\n", e.message);
+		}
+	}
+
+	private const string PROJECT_README = """# Mobile app
+
+Documentation of the app, kept next to the code in `docs/`.
+
+| Area | Where | Owner |
+|---|---|---|
+| Architecture | [modules](architecture/modules.md) | Platform team |
+| Decisions | [ADR 0001](adr/0001-kotlin-multiplatform.md), [ADR 0002](adr/0002-offline-sync.md) | Everyone |
+| Releases | [release guide](guides/release.md) | Mobile team |
+
+## Layers
+
+```mermaid
+flowchart LR
+    UI[Compose UI] --> VM[ViewModel]
+    VM --> UC[Use cases]
+    UC --> R[(Repository)]
+    R --> DB[(Local DB)]
+    R --> API[REST API]
+```
+
+> **Tip:** the `shared` module builds for Android and iOS.
+""";
+
+	private const string PAYMENT_NOTE = """# Payment flow
+
+Card payments go through the **payments service**; the app never sees the card number.
+
+## Flow
+
+## Notes
+
+- Webhooks are retried for 24 h.
+- Refunds use the same `payment_id`.
+""";
+
+	private const string PAYMENT_DIAGRAM = """flowchart LR
+    A[Checkout] --> B[Payments service]
+    B --> C{Approved?}
+    C -->|yes| D[Order confirmed]
+    C -->|no| E[Show error]
+    B -.webhook.-> F[Ledger]
+""";
 
 	private void finish () {
 		print ("DOCSHOTS: done\n");

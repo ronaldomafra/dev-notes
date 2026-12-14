@@ -213,3 +213,7 @@ Outras regras:
   formas importadas do Mermaid (`<UserObject label=…>`).
 - `tools/mcp-test.sh`: 95 verificações passando, mais as duas provas (draw.io e diálogo).
 
+- Correção depois da 1.1.0 (achada ao gerar as capturas do README): fora da tela a página do draw.io mede 0×0, o
+  draw.io ajustava o zoom a isso (escala 0,01) e as setas com pontos de dobra — todas as que vêm do Mermaid — saíam
+  do SVG exportado. O renderizador volta o zoom para 100% antes de exportar; `tools/mcp-test.sh` confere que as
+  setas estão desenhadas (101 verificações).

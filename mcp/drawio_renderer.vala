@@ -32,6 +32,14 @@ namespace DevNotesMcp {
 			var json = Json.to_string (Server.object_node (payload), false);
 
 			yield run_and_wait ("DevNotes.load(%s)".printf (json), "loaded");
+			// Off screen the page is 0×0, so draw.io zooms the diagram to fit
+			// nothing (scale 0.01) and arrows with bends vanish from the export.
+			try {
+				yield web.evaluate_javascript ("DevNotes.ui().editor.graph.view.scaleAndTranslate(1, 0, 0);true",
+					-1, null, null, null);
+			} catch (Error e) {
+				warning ("draw.io: couldn't reset the zoom: %s", e.message);
+			}
 			yield run_and_wait ("DevNotes.save()", "save");
 			if (saved_svg == null || saved_svg == "")
 				throw new ToolError.FAILED ("draw.io did not produce the diagram");

@@ -2,13 +2,36 @@
 
 **Markdown notes for developers on GNOME, with diagrams and free drawing that work fully offline.**
 
-Dev Notes is a fork of [Folio](https://github.com/toolstack/Folio). It keeps Folio's clean, almost WYSIWYG Markdown editor and adds what I missed while coding: folders, Mermaid diagrams, an embedded **draw.io** editor, an embedded **Excalidraw** whiteboard, a notebook overview, and notebooks that point to any folder on disk, such as a project's `docs/`.
+Dev Notes is a fork of [Folio](https://github.com/toolstack/Folio). It keeps Folio's clean, almost WYSIWYG Markdown editor and adds what I missed while coding: folders, Mermaid diagrams, an embedded **draw.io** editor, an embedded **Excalidraw** whiteboard, notes formatted like on GitHub, your projects' documentation inside the app (without copying), and an **MCP server** so agents such as Claude Code and Codex can read and write your notes.
 
 Notes stay as plain `.md` files and drawings as `.svg` files next to them, so git, VS Code, Obsidian and GitHub can all read them.
 
 🇧🇷 [Leia em português](README.md)
 
 ![Dev Notes: a note with its Mermaid diagram](docs/images/01-main.png)
+
+## What's different from Folio
+
+| | Folio | Dev Notes |
+|---|---|---|
+| Organization | notebooks with notes | notebooks with **folders in a tree**, card overview |
+| Reading | the editor only | a note opens **formatted** (tables, links between notes, images, diagrams); `Ctrl+R` edits |
+| Tables in the editor | text with `\|` | a **grid** until the cursor enters it |
+| Diagrams | — | live **Mermaid**; embedded **draw.io** and **Excalidraw**, offline; the drawing is an editable `.svg` next to the note |
+| Project documentation | — | **notebooks in any folder** and **linked folders** (the project's `docs/` inside the notebook, no copy, read-only until you allow editing) |
+| AI agents | — | **MCP server** (`devnotes-mcp`): the agent searches, reads and creates notes, links folders and makes draw.io diagrams, asking before it touches your project folders |
+
+### In day-to-day development
+
+- **Project docs live next to the code** and show up in the app: link `~/projects/app/docs` to a notebook and browse the README, ADRs and guides formatted, with the links between them working.
+
+  ![A project's docs folder linked into the notebook, read formatted](docs/images/07-reading-linked-folder.png)
+
+- **The agent writes with you.** Ask Claude Code or Codex: *"document the payment flow in Backend/Payment flow, with a diagram"*. It creates the note and a real draw.io diagram that you open and adjust in the app's editor. The screenshot below came out exactly like that: the screenshot script calls `devnotes-mcp` the way an agent would (`create_note`, then `create_diagram`).
+
+  ![A note and a draw.io diagram created by an agent through the MCP server](docs/images/09-mcp-agent-note.png)
+
+- **Context for the agent**: it searches your notes (`search_notes`) and reads the linked docs before touching the code, and you see everything it wrote in the app, as plain `.md` files you can keep in git.
 
 ## Features
 
@@ -161,6 +184,8 @@ Notes open **formatted**, like on GitHub: tables with a grid, highlighted code, 
 - to always open in the editor, turn off **Preferences → Open notes formatted**.
 
 In the **editor**, tables show as a grid too. Click it, or move the cursor into it, and the `|` text comes back for editing; the file never changes because of the grid.
+
+![A table shown as a grid in the editor](docs/images/08-table-grid-editor.png)
 
 The page has no network access, and scripts written inside a note don't run.
 

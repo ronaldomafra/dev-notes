@@ -2,13 +2,36 @@
 
 **Notas em Markdown para quem desenvolve, no GNOME, com diagramas e desenho livre que funcionam totalmente offline.**
 
-O Dev Notes é um fork do [Folio](https://github.com/toolstack/Folio). Ele mantém o editor de Markdown limpo, quase WYSIWYG, do Folio e acrescenta o que me faltava no dia a dia de código: pastas, diagramas Mermaid, um editor **draw.io** embutido, um quadro branco **Excalidraw** embutido, uma visão geral do notebook e notebooks que apontam para qualquer pasta do disco, como o `docs/` de um projeto.
+O Dev Notes é um fork do [Folio](https://github.com/toolstack/Folio). Ele mantém o editor de Markdown limpo, quase WYSIWYG, do Folio e acrescenta o que me faltava no dia a dia de código: pastas, diagramas Mermaid, um editor **draw.io** embutido, um quadro branco **Excalidraw** embutido, notas formatadas como no GitHub, a documentação dos seus projetos dentro do app (sem cópia) e um **servidor MCP** para que agentes como Claude Code e Codex leiam e escrevam suas notas.
 
 As notas continuam sendo arquivos `.md` comuns, e os desenhos, arquivos `.svg` ao lado delas. Git, VS Code, Obsidian e GitHub leem tudo.
 
 🇺🇸 [Read in English](README.en.md)
 
 ![Dev Notes: uma nota com seu diagrama Mermaid](docs/images/01-main.png)
+
+## O que muda em relação ao Folio
+
+| | Folio | Dev Notes |
+|---|---|---|
+| Organização | notebooks com notas | notebooks com **pastas em árvore**, visão geral em cartões |
+| Leitura | só o editor | nota abre **formatada** (tabelas, links entre notas, imagens, diagramas); `Ctrl+R` edita |
+| Tabelas no editor | texto com `\|` | **grade** até o cursor entrar nela |
+| Diagramas | — | **Mermaid** ao vivo; **draw.io** e **Excalidraw** embutidos, offline; o desenho fica num `.svg` editável ao lado da nota |
+| Documentação de projetos | — | **notebooks em qualquer pasta** e **pastas vinculadas** (o `docs/` do projeto dentro do notebook, sem cópia, somente leitura até você liberar) |
+| Agentes de IA | — | **servidor MCP** (`devnotes-mcp`): o agente busca, lê e cria notas, vincula pastas e gera diagramas draw.io, pedindo permissão antes de mexer nas pastas dos seus projetos |
+
+### No dia a dia de desenvolvimento
+
+- **A documentação do projeto mora ao lado do código** e aparece no app: vincule `~/projetos/app/docs` a um notebook e navegue pelo README, ADRs e guias formatados, com os links entre eles funcionando.
+
+  ![Pasta docs de um projeto vinculada ao notebook e lida formatada](docs/images/07-reading-linked-folder.png)
+
+- **O agente escreve com você.** Peça ao Claude Code ou ao Codex: *"documente o fluxo de pagamento em Backend/Payment flow, com um diagrama"*. Ele cria a nota e um diagrama draw.io de verdade, que você abre e ajusta no editor do app. A captura abaixo saiu exatamente assim: o roteiro de capturas chama o `devnotes-mcp` como um agente chamaria (`create_note` e depois `create_diagram`).
+
+  ![Nota e diagrama draw.io criados por um agente pelo servidor MCP](docs/images/09-mcp-agent-note.png)
+
+- **Contexto para o agente**: ele busca nas suas notas (`search_notes`) e lê a documentação vinculada antes de mexer no código, e você vê tudo o que ele escreveu no app, em arquivos `.md` comuns, versionáveis no git.
 
 ## Recursos
 
@@ -163,6 +186,8 @@ As notas abrem **formatadas**, como no GitHub: tabelas com grade, código destac
 - para abrir sempre editando, desligue **Preferences → Open notes formatted**.
 
 No **editor**, as tabelas também aparecem como grade. Clique nela, ou leve o cursor para dentro, e o texto com `|` volta para você editar; o arquivo nunca muda por causa da grade.
+
+![Tabela mostrada como grade no editor](docs/images/08-table-grid-editor.png)
 
 A página não acessa a rede, e scripts escritos dentro de uma nota não rodam.
 

@@ -301,6 +301,10 @@ check("create_diagram: image under the heading, Mermaid kept",
       and text.index("```mermaid-original drawio=assets/arch-diagrama-1.drawio.svg") < text.index("## End"), text)
 svg = read(svgfile) if os.path.exists(svgfile) else ""
 check("create_diagram: SVG has the uncompressed model", "<svg" in svg and "&lt;mxGraphModel" in svg and "Mobile app" in svg, svg[:200])
+# Two arrows: each is a line and an arrowhead in the drawing (before the fix
+# for the off-screen zoom, arrows with bends came out empty).
+body = svg[svg.find(">", svg.find("<svg")) + 1:]
+check("create_diagram: arrows are drawn", body.count("<path") >= 4, body.count("<path"))
 check("create_diagram: shapes reported", {"Mobile app", "REST API", "Postgres"} <= set(sc(r).get("shapes", [])), sc(r).get("shapes"))
 check("read_note lists the drawing", "assets/arch-diagrama-1.drawio.svg" in sc(call("read_note", notebook="MCP Test", path="Arch.md"))["drawings"])
 
