@@ -119,6 +119,7 @@ public class Folio.PreferencesWindow : Adw.PreferencesDialog {
 		autosave_interval.set_sensitive (enable_autosave.active);
 		autosave_interval.model = new Gtk.StringList ({
 			"1",
+			"2",
 			"5",
 			"10",
 			"30",

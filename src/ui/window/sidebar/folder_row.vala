@@ -43,7 +43,23 @@ public class Folio.FolderRow : Gtk.Box {
 		long_press.pressed.connect (on_long_press);
 		add_controller (long_press);
 
-		var drop_target = new Gtk.DropTarget (typeof (Note), Gdk.DragAction.MOVE);
+		// Folders can be dragged too (not linked ones: they live elsewhere).
+		var drag = new Gtk.DragSource () { actions = Gdk.DragAction.MOVE };
+		drag.prepare.connect (() => {
+			if (folder == null || folder.link != null) return null;
+			var v = Value (typeof (NoteFolder));
+			v.set_object (folder);
+			return new Gdk.ContentProvider.for_value (v);
+		});
+		drag.drag_begin.connect (() => {
+			add_css_class ("dragged");
+			drag.set_icon (new Gtk.WidgetPaintable (this), 0, 0);
+		});
+		drag.drag_end.connect (() => remove_css_class ("dragged"));
+		add_controller (drag);
+
+		var drop_target = new Gtk.DropTarget (Type.INVALID, Gdk.DragAction.MOVE);
+		drop_target.set_gtypes ({ typeof (Note), typeof (NoteFolder) });
 		drop_target.preload = true;
 		drop_target.drop.connect (on_drop);
 		drop_target.enter.connect (on_drop_enter);
@@ -106,10 +122,8 @@ public class Folio.FolderRow : Gtk.Box {
 
 	private bool on_drop (Value value, double x, double y) {
 		remove_css_class ("drop-target");
-		var note = value.get_object () as Note;
-		if (note == null || folder == null) return false;
-		window.try_move_note_to_folder (note, folder.rel_path);
-		return true;
+		if (folder == null) return false;
+		return window.drop_into (value, folder.rel_path);
 	}
 
 	private Gdk.DragAction on_drop_enter (double x, double y) {

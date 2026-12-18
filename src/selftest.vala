@@ -238,6 +238,15 @@ public class Folio.SelfTest : Object {
 		// Reading mode: the note formatted (tables, links, drawings)
 		yield reading_tests ();
 
+		// Autosave: typed text reaches the disk without switching notes
+		yield autosave_tests ();
+
+		// Editing stays editing while autosave runs
+		yield edit_mode_stays_tests ();
+
+		// F2, drag and drop of folders, width of the notes list
+		yield organize_tests ();
+
 		// No WebKit data inside the notes folder
 		check (!GLib.FileUtils.test (@"$dir/data/$(Config.APP_ID)", FileTest.EXISTS), "WebKit left no folder in the notes dir");
 		check (model.notebook_provider.find_notebook (Config.APP_ID) == null, "no bogus notebook from the app data folder");
@@ -301,6 +310,155 @@ public class Folio.SelfTest : Object {
 				}
 			}
 		} catch (Error e) {}
+	}
+
+	private async void organize_tests () {
+		var model = window.window_model;
+		var nb = model.notebook as LocalNotebook;
+		if (nb == null) return;
+		var app = window.get_application ();
+		var accels = app.get_accels_for_action ("win.rename-selected");
+		check (accels.length > 0 && accels[0] == "F2", "F2 renames");
+		window.rename_selected ();
+		yield wait (300);
+		var popup = window.visible_dialog as NoteCreatePopup;
+		check (popup != null, "F2 in the editor opens the rename of the open note");
+		if (window.visible_dialog != null) window.visible_dialog.force_close ();
+		yield wait (200);
+
+		// Folders, dropped like the list does
+		DirUtils.create_with_parents (folder_of ("Drag/Inner"), 0755);
+		try { GLib.FileUtils.set_contents (folder_of ("Drag/Inner/moved.md"), "# Moved\n"); } catch (Error e) {}
+		DirUtils.create_with_parents (folder_of ("Target"), 0755);
+		model.reload_current_notebook ();
+		yield wait (800);
+		var inner = new NoteFolder (nb, "Drag/Inner");
+		var v = Value (typeof (NoteFolder));
+		v.set_object (inner);
+		window.drop_into (v, "Target");
+		yield wait (500);
+		check (GLib.FileUtils.test (folder_of ("Target/Inner/moved.md"), FileTest.EXISTS)
+			&& !GLib.FileUtils.test (folder_of ("Drag/Inner"), FileTest.EXISTS), "a folder dropped on a folder moves into it");
+		var found = false;
+		foreach (var n in nb.loaded_notes) if (n.rel_path == "Target/Inner/moved.md") found = true;
+		check (found && nb.folders.contains ("Target/Inner"), "the notes list follows the moved folder");
+		var back = new NoteFolder (nb, "Target/Inner");
+		v.set_object (back);
+		window.drop_into (v, "");
+		yield wait (500);
+		check (GLib.FileUtils.test (folder_of ("Inner/moved.md"), FileTest.EXISTS), "a folder dropped on the empty list goes to the root");
+		var outer = new NoteFolder (nb, "Target");
+		v.set_object (outer);
+		window.drop_into (v, "Target");
+		check (GLib.FileUtils.test (folder_of ("Target"), FileTest.IS_DIR), "a folder can't be dropped into itself");
+		Note? moved = null;
+		foreach (var n in nb.loaded_notes) if (n.rel_path == "Inner/moved.md") moved = n;
+		if (moved != null) {
+			var nv = Value (typeof (Note));
+			nv.set_object (moved);
+			window.drop_into (nv, "Target");
+			yield wait (500);
+			check (GLib.FileUtils.test (folder_of ("Target/moved.md"), FileTest.EXISTS), "a note dropped on a folder moves into it");
+		}
+
+		// Width of the notes list
+		var before = window.leaflet_sidebar_width ();
+		window.set_sidebar_width (before + 150);
+		yield wait (400);
+		var after = window.leaflet_sidebar_width ();
+		check (after >= before + 140, @"the notes list can be made wider ($before → $after)");
+		screenshot ("10-wide-sidebar");
+		window.set_sidebar_width (before);
+		yield wait (200);
+	}
+
+	private async void edit_mode_stays_tests () {
+		var model = window.window_model;
+		var nb = model.notebook;
+		Note? docs = null;
+		foreach (var n in nb.loaded_notes) if (n.rel_path == "Docs.md") docs = n;
+		if (docs == null) return;
+		new Settings (Config.APP_ID).set_boolean ("open-in-reading-mode", true);
+		model.select_note (docs);
+		yield wait (800);
+		check (window.editor.reading, "the note opens formatted");
+		window.toggle_reading ();
+		check (!window.editor.reading, "switched to editing");
+		var buffer = model.current_buffer;
+		Gtk.TextIter end;
+		buffer.get_end_iter (out end);
+		buffer.place_cursor (end);
+		for (int round = 0; round < 2; round++) {
+			buffer.begin_user_action ();
+			buffer.insert_at_cursor (@"\nTyping $round.", -1);
+			buffer.end_user_action ();
+			yield wait (3500);   // autosave runs
+		}
+		check (!model.is_unsaved, "the typing was saved");
+		check (!window.editor.reading && window.editor.buffer == buffer,
+			"after autosave the note is still being edited, in the same text");
+		// The list showing the same note again keeps the mode too
+		model.update_note (null);
+		model.select_note (docs);
+		yield wait (500);
+		check (!window.editor.reading, "the same note shown again keeps editing");
+		new Settings (Config.APP_ID).set_boolean ("open-in-reading-mode", false);
+	}
+
+	private async void autosave_tests () {
+		var model = window.window_model;
+		window.create_note_in_folder ("");
+		yield wait (400);
+		var note = model.note;
+		check (note != null, "note for autosave");
+		if (note == null) return;
+		window.navigate_to_edit_view ();
+		var buffer = model.current_buffer;
+		buffer.begin_user_action ();
+		buffer.insert_at_cursor ("# Autosave\n\nTyped text.\n", -1);
+		buffer.end_user_action ();
+		check (model.is_unsaved, "typing marks the note unsaved");
+		yield wait (3200);
+		string disk = "";
+		try { GLib.FileUtils.get_contents (note.path, out disk); } catch (Error e) {}
+		check (disk.contains ("Typed text.") && !model.is_unsaved, "the note is saved a moment after typing stops");
+		check (window.editor.buffer == buffer && model.current_buffer == buffer,
+			"autosave keeps the same text in the editor (cursor and undo stay)");
+
+		// Changes made without "user action" (toolbar, code) are saved too
+		buffer.insert_at_cursor ("Inserted by code.\n", -1);
+		yield wait (3200);
+		try { GLib.FileUtils.get_contents (note.path, out disk); } catch (Error e) {}
+		check (disk.contains ("Inserted by code."), "any change of the text is saved");
+
+		// Another program changes the open note: the editor shows the new
+		// text, and typing after that is not lost.
+		yield wait (1100);   // a different modification time
+		try { GLib.FileUtils.set_contents (note.path, "# Autosave\n\nChanged by an agent.\n"); } catch (Error e) {}
+		var shown = false;
+		for (int i = 0; i < 40 && !shown; i++) {
+			yield wait (100);
+			shown = window.editor.buffer == model.current_buffer
+				&& model.current_buffer.text.contains ("Changed by an agent.");
+		}
+		check (shown, "a note changed on disk shows the new text in the editor");
+		var b2 = model.current_buffer;
+		Gtk.TextIter end;
+		b2.get_end_iter (out end);
+		b2.place_cursor (end);
+		b2.begin_user_action ();
+		b2.insert_at_cursor ("Typed after the change.\n", -1);
+		b2.end_user_action ();
+		yield wait (3200);
+		try { GLib.FileUtils.get_contents (note.path, out disk); } catch (Error e) {}
+		check (disk.contains ("Changed by an agent.") && disk.contains ("Typed after the change."),
+			"typing after an outside change is saved with it");
+
+		// Leaving the window saves at once
+		b2.insert_at_cursor ("Before leaving.\n", -1);
+		window.save_current_note ();
+		try { GLib.FileUtils.get_contents (note.path, out disk); } catch (Error e) {}
+		check (disk.contains ("Before leaving."), "saving on demand writes at once");
 	}
 
 	private async void reading_tests () {

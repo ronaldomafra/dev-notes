@@ -20,10 +20,13 @@ namespace FileUtils {
 				}
 			}
 
-			// Write the text out to the file.
+			// Write the text out to the file (a new file renamed over the
+			// old one: a crash mid-write doesn't leave the note half written).
 			file.replace_contents (text.data, null, false, FileCreateFlags.NONE, null);
 		} catch (Error e) {
-			error (e.message);
+			// Not fatal: the text stays in the editor and is saved on the
+			// next try.
+			warning ("Couldn't save %s: %s", file.get_path (), e.message);
 		}
 	}
 

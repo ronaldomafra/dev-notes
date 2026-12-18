@@ -5,6 +5,9 @@ public class Folio.WindowModel : Object {
 	public signal void note_changed (Note? note);
 	public signal void present_dialog (Adw.Dialog dialog);
 	public signal void navigate_to_notes ();
+	// The open note's text was loaded again from disk (changed by another
+	// program): the editor must show the new buffer.
+	public signal void buffer_replaced ();
 
 	public Provider notebook_provider;
 
@@ -16,6 +19,34 @@ public class Folio.WindowModel : Object {
 	public State state { get; private set; }
 
 	public GtkMarkdown.Buffer? current_buffer { get; private set; }
+
+	private uint autosave_source = 0;
+
+	// Every buffer of an open note goes through here: any change marks the
+	// note unsaved and saves it shortly after the typing stops.
+	private void set_buffer (GtkMarkdown.Buffer? buffer) {
+		if (current_buffer != null) current_buffer.changed.disconnect (on_buffer_changed);
+		current_buffer = buffer;
+		if (buffer != null) buffer.changed.connect (on_buffer_changed);
+	}
+
+	private void on_buffer_changed () {
+		is_unsaved = true;
+		schedule_autosave ();
+	}
+
+	public void schedule_autosave () {
+		if (autosave_source != 0) Source.remove (autosave_source);
+		autosave_source = 0;
+		var settings = new Settings (Config.APP_ID);
+		if (!settings.get_boolean ("enable-autosave")) return;
+		var delay = settings.get_int ("autosave-interval").clamp (1, 60);
+		autosave_source = Timeout.add_seconds (delay, () => {
+			autosave_source = 0;
+			if (is_unsaved) save_note ();
+			return Source.REMOVE;
+		});
+	}
 
 	public bool is_unsaved { get; set; }
 
@@ -80,35 +111,16 @@ public class Folio.WindowModel : Object {
 		}
 	}
 
+	// After a save: the list shows the new time (and re-sorts when sorted
+	// by time). It never re-selects the note: that reopened it, and the
+	// editor jumped to the formatted view while the user was typing.
 	private void _update_note_list_item_timestamp (Window? window = null) {
-		// If we have a valid window handle, we can use the better/easier method to update the
-		// timestamp (which also resorts the list), otherwise we have to do a hacky way.  The hack
-		// should never be required but is left in place just in case.
-		if (window != null) {
-			this.window = window;
-			window.on_note_saved ();
-		} else {
-			// Need to force the item in the notes list to get an updated timestamp, the only way
-			// to do this is apparently deselect the current item and then reselect it.  So let's do
-			// this, but we need to keep track of the cursor so we put it back in the right spot, as
-			// well as the currently selected not.
-			Gtk.TextMark cursor;
-			Gtk.TextIter cursor_iter;
-			int current_pos;
-			uint current_selected;
-			cursor = current_buffer.get_insert ();
-			current_buffer.get_iter_at_mark (out cursor_iter, cursor);
-			current_pos = cursor_iter.get_offset ();
-			current_selected = notes_model.selected;
+		if (window != null) this.window = window;
+		if (this.window != null) this.window.on_note_saved ();
+	}
 
-			// Now deselect the note and then reselect it.
-			select_note_at (-1);
-			select_note_at (current_selected);
-
-			// Time to return the cursor to the right spot.
-			current_buffer.get_iter_at_offset (out cursor_iter, current_pos);
-			current_buffer.place_cursor (cursor_iter);
-		}
+	public void set_window (Window window) {
+		this.window = window;
 	}
 
 	public void save_note ( Window? window = null) {
@@ -123,9 +135,12 @@ public class Folio.WindowModel : Object {
 		}
 
 		if (note != null && is_unsaved) {
+			// Autosave runs often: one question about a changed file at a time.
+			if (conflict_open) return;
 			bool result = note.validate_save ();
 
 			if (!result) {
+				conflict_open = true;
 				var confirm = new Adw.AlertDialog (
 					Strings.FILE_CHANGED_ON_DISK,
 					Strings.FILE_CHANGED_DIALOG_TRIPLE);
@@ -140,22 +155,27 @@ public class Folio.WindowModel : Object {
 			} else {
 				note.save (current_buffer.get_all_text ());
 				is_unsaved = false;
-				_update_note_list_item_timestamp (window);
+				_update_note_list_item_timestamp (this.window);
 			}
 		}
 	}
 
+	private bool conflict_open = false;
+
 	private void on_confirm_response_changed (string response) {
+		conflict_open = false;
 		switch (response) {
 			case "reload":
-				note.save (note.load_text());
+				set_buffer (new GtkMarkdown.Buffer (note.load_text ()));
+				buffer_replaced ();
+				note.update_note_time ();
 				is_unsaved = false;
-				_update_note_list_item_timestamp (window);
+				_update_note_list_item_timestamp (this.window);
 				break;
 			case "overwrite":
 				note.save (current_buffer.get_all_text ());
 				is_unsaved = false;
-				_update_note_list_item_timestamp (window);
+				_update_note_list_item_timestamp (this.window);
 				break;
 			default:
 				break;
@@ -566,9 +586,10 @@ public class Folio.WindowModel : Object {
 						confirm.response.connect (on_confirm_response);
 						present_dialog (confirm);
 					} else {
-						current_buffer = new GtkMarkdown.Buffer (note.load_text ());
+						set_buffer (new GtkMarkdown.Buffer (note.load_text ()));
+						buffer_replaced ();
 						note.update_note_time ();
-						_update_note_list_item_timestamp (window);
+						_update_note_list_item_timestamp (this.window);
 					}
 				}
 
@@ -591,14 +612,16 @@ public class Folio.WindowModel : Object {
 	private void on_confirm_response (string response) {
 		switch (response) {
 			case "reload":
-				current_buffer = new GtkMarkdown.Buffer (note.load_text ());
+				set_buffer (new GtkMarkdown.Buffer (note.load_text ()));
+				buffer_replaced ();
+				is_unsaved = false;
 				note.update_note_time ();
-				_update_note_list_item_timestamp (window);
+				_update_note_list_item_timestamp (this.window);
 				break;
 			default:
 				note.save (current_buffer.get_all_text ());
 				note.update_note_time ();
-				_update_note_list_item_timestamp (window);
+				_update_note_list_item_timestamp (this.window);
 				break;
 		}
 	}
@@ -613,12 +636,12 @@ public class Folio.WindowModel : Object {
 		this.note = note;
 		is_unsaved = false;
 		if (note != null) {
-			current_buffer = new GtkMarkdown.Buffer (note.load_text ());
+			set_buffer (new GtkMarkdown.Buffer (note.load_text ()));
 			_monitor_note (note, window);
 			var settings = new Settings (@"$(Config.APP_ID).WindowState");
 			settings.set_string ("note", note.id);
 		} else {
-			current_buffer = null;
+			set_buffer (null);
 			if (_monitor != null) {
 				_monitor.cancel ();
 				_monitor = null;
@@ -681,7 +704,22 @@ public class Folio.WindowModel : Object {
 		if (nb == null) throw new ProviderError.COULDNT_CREATE_FILE ("No notebook");
 		collect_expanded ();
 		var renamed = nb.rename_folder (folder, new_name);
-		// Keep the renamed folders expanded.
+		return after_folder_moved (nb, folder, renamed);
+	}
+
+	// Moves a folder into `parent` ("" = root) of the open notebook.
+	public string move_folder (string folder, string parent) throws ProviderError {
+		var nb = notebook as LocalNotebook;
+		if (nb == null) throw new ProviderError.COULDNT_MOVE ("No notebook");
+		collect_expanded ();
+		var moved = nb.move_folder (folder, parent);
+		if (moved == folder) return folder;
+		if (parent != "") expanded_folders.add (parent);
+		return after_folder_moved (nb, folder, moved);
+	}
+
+	private string after_folder_moved (LocalNotebook nb, string folder, string renamed) {
+		// Keep the moved folders expanded.
 		var updated = new Gee.HashSet<string> ();
 		foreach (var f in expanded_folders) {
 			if (f == folder) updated.add (renamed);

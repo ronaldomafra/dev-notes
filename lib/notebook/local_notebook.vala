@@ -478,7 +478,38 @@ public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 		} catch (Error e) {
 			throw new ProviderError.COULDNT_CREATE_FILE (@"Couldn't rename folder $(src.get_path ()): $(e.message)");
 		}
-		// Keep the existing Note objects, only updating their folder.
+		relocated (folder, renamed);
+		return renamed;
+	}
+
+	// Moves a folder (with everything in it) into `parent` ("" = the root).
+	// Returns its new path.
+	public string move_folder (string folder, string parent) throws ProviderError {
+		load ();
+		var slash = folder.last_index_of_char ('/');
+		var name = slash == -1 ? folder : folder.substring (slash + 1);
+		var moved = parent == "" ? name : @"$parent/$name";
+		if (moved == folder) return folder;
+		if (parent == folder || parent.has_prefix (folder + "/"))
+			throw new ProviderError.COULDNT_MOVE ("A folder can't go inside itself");
+		if (link_for (folder) != null || (parent != "" && link_for (parent) != null))
+			throw new ProviderError.COULDNT_MOVE ("Folders can't be moved into or out of a linked folder");
+		var src = File.new_for_path (folder_path (folder));
+		var dest = File.new_for_path (folder_path (moved));
+		if (dest.query_exists ())
+			throw new ProviderError.ALREADY_EXISTS (@"Folder $(dest.get_path ()) already exists");
+		try {
+			src.move (dest, FileCopyFlags.NONE);
+		} catch (Error e) {
+			throw new ProviderError.COULDNT_MOVE (@"Couldn't move folder $(src.get_path ()): $(e.message)");
+		}
+		relocated (folder, moved);
+		return moved;
+	}
+
+	// After a folder got a new path: the existing Note objects only get
+	// their folder updated, and the folder list follows.
+	private void relocated (string folder, string renamed) {
 		foreach (var n in _loaded_notes) {
 			var f = n.folder;
 			if (f == folder) n.set_folder (renamed);
@@ -493,7 +524,6 @@ public class Folio.LocalNotebook : Object, ListModel, NoteContainer, Notebook {
 		folders.sort ((a, b) => NaturalCollate.compare (a.down (), b.down ()));
 		_folders = folders;
 		items_changed (0, _loaded_notes.size, _loaded_notes.size);
-		return renamed;
 	}
 
 	// Moves a folder (and everything in it) to the trash, keeping its

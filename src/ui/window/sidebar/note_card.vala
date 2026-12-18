@@ -114,6 +114,19 @@ public class Folio.NoteCard : Gtk.Box {
 		drag_controller.drag_end.connect (on_drag_end);
 		add_controller (drag_controller);
 
+		// Dropped on a note: into that note's folder (at the root, the root).
+		var drop = new Gtk.DropTarget (Type.INVALID, Gdk.DragAction.MOVE);
+		drop.set_gtypes ({ typeof (Note), typeof (NoteFolder) });
+		drop.drop.connect ((v, x, y) => {
+			remove_css_class ("drop-target");
+			if (_note == null || _window.window_model.state != WindowModel.State.NOTEBOOK) return false;
+			if (v.get_object () == _note) return false;
+			return _window.drop_into (v, _note.folder);
+		});
+		drop.enter.connect (() => { add_css_class ("drop-target"); return Gdk.DragAction.MOVE; });
+		drop.leave.connect (() => remove_css_class ("drop-target"));
+		add_controller (drop);
+
 		var double_click = new Gtk.GestureClick ();
 		double_click.button = Gdk.BUTTON_PRIMARY;
 		double_click.pressed.connect (check_double_click);

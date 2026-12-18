@@ -181,6 +181,26 @@ Android Studio a mesma nota aparece formatada. Também: notas de subpastas parec
 - [x] **Tabela dentro do editor**: com o cursor fora, uma grade de verdade (sobreposta; o texto da nota não muda);
   com o cursor dentro (ou clicando na grade), volta o texto com `|`, agora alinhado à esquerda.
 
+## 13. Organização e segurança das notas (2026-12-15)
+
+Pedido do usuário: "estou perdendo notas"; F2; arrastar e soltar; lista mais larga.
+
+- [x] **Salvamento automático** ligado por padrão: a nota é gravada 2 s depois da última mudança (qualquer
+  mudança, não só digitação), ao sair da janela e ao fechar. O arquivo é escrito num novo e renomeado por cima;
+  uma falha ao gravar não fecha mais o app.
+- [x] **Causa de perda corrigida**: quando o arquivo da nota aberta mudava no disco (agente, git, outro editor), o
+  app carregava o texto novo mas o editor continuava no antigo; o que se digitava depois era descartado. Agora o
+  editor passa a mostrar o texto novo, mantendo cursor e rolagem.
+- [x] Salvar não recria mais o texto do editor (o histórico de desfazer fica).
+- [x] Editando, a nota voltava sozinha para a visualização depois de um tempo (relato do usuário, 2026-12-16): o
+  salvamento automático, sem conhecer a janela, tirava e repunha a seleção da nota, e o app a tratava como aberta de
+  novo (padrão "abrir formatada"). Salvar não mexe mais na seleção, e a mesma nota mostrada de novo mantém o modo.
+- [x] **F2** renomeia a pasta ou nota selecionada na lista; no editor, a nota aberta.
+- [x] **Arrastar e soltar**: pastas também; sobre uma pasta entra nela, sobre uma nota vai para a pasta dela, no
+  espaço vazio da lista vai para a raiz. Pastas vinculadas não se movem.
+- [x] **Lista de notas mais larga**: arraste a borda direita da lista; duplo clique volta ao padrão. A largura fica
+  salva.
+
 ## Testes
 - `tools/selftest.sh [pasta]` roda o app instalado em modo de autoteste (`src/selftest.vala`): pasta temporária, configurações em memória, sem tocar nas notas reais. Exercita pastas, notas em pastas, mover nota, Mermaid (renderização, erro, clique → código, liga/desliga), notebook externo e recarga por mudança externa; salva capturas em `<pasta>/shots`. Feche o Dev Notes antes de rodar.
 

@@ -36,6 +36,7 @@ public class Folio.Window : Adw.ApplicationWindow {
 	[GtkChild] unowned Adw.WindowTitle notebook_title;
 	[GtkChild] unowned Gtk.ListView notebook_notes_list;
 	[GtkChild] unowned Gtk.ScrolledWindow notebook_notes_list_scroller;
+	[GtkChild] unowned Gtk.Box sidebar_content;
 	[GtkChild] unowned Gtk.SearchBar notes_search_bar;
 	[GtkChild] unowned Gtk.SearchEntry notes_search_entry;
 	[GtkChild] unowned Adw.HeaderBar headerbar_sidebar;
@@ -80,8 +81,6 @@ public class Folio.Window : Adw.ApplicationWindow {
 	private Notebook current_notebook;
 	private Note current_note;
 	private bool current_note_in_trash;
-	private int autosave_interval;
-	private bool disable_autosave_on_next_call;
 
 	// Breakpoint conditions with and without 3-pane mode.
 	private Adw.BreakpointCondition[] breakpoint_conditions = {
@@ -112,6 +111,7 @@ public class Folio.Window : Adw.ApplicationWindow {
 		{ "toggle-sidebar", toggle_sidebar_visibility_action },
 		{ "search-notes", toggle_search },
 		{ "save-note", save_current_note },
+		{ "rename-selected", rename_selected },
 		{ "toggle-reading", toggle_reading },
 		{ "toggle-fullscreen", toggle_fullscreen },
 		{ "zoom-in", zoom_in },
@@ -119,7 +119,9 @@ public class Folio.Window : Adw.ApplicationWindow {
 	};
 
 	construct {
+		window_model.set_window (this);
 		window_model.note_changed.connect (on_update_note);
+		window_model.buffer_replaced.connect (on_buffer_replaced);
 		window_model.state_changed.connect (on_update_state);
 		window_model.present_dialog.connect (on_present_dialog);
 		window_model.navigate_to_notes.connect (navigate_to_notes);
@@ -213,49 +215,29 @@ public class Folio.Window : Adw.ApplicationWindow {
 		notify["notebook-sort-order"].connect (update_notebook_sort_order);
 
 		setup_autosave ();
+		setup_root_drop ();
+		setup_sidebar_resize ();
 
 		this.on_3_pane_change (settings.get_boolean ("enable-3-pane"));
 
 		leaflet.show_content = false; // Don't start in note view.
 	}
 
+	// Autosave runs in the model (a short while after each change); these
+	// only follow the preference switch.
 	public void disable_autosave () {
-		disable_autosave_on_next_call = true;
+		if (window_model.is_unsaved) window_model.save_note (this);
 	}
 
 	public void enable_autosave () {
-		setup_autosave ();
+		if (window_model.is_unsaved) window_model.schedule_autosave ();
 	}
 
 	private void setup_autosave () {
-		var settings = new Settings (Config.APP_ID);
-		if (settings.get_boolean ("enable-autosave")) {
-			autosave_interval = settings.get_int("autosave-interval");
-
-			if( autosave_interval < 1 ) {
-				autosave_interval = 5;
-			}
-
-			GLib.Timeout.add_seconds (autosave_interval, on_auto_save);
-		}
-	}
-
-	private bool on_auto_save () {
-		var settings = new Settings (Config.APP_ID);
-		var timer = settings.get_int("autosave-interval");
-
-		if (autosave_interval != timer) {
-			setup_autosave ();
-			return GLib.Source.REMOVE;
-		}
-
-		if (disable_autosave_on_next_call == true) {
-			disable_autosave_on_next_call = false;
-			return GLib.Source.REMOVE;
-		}
-
-		window_model.save_note (this);
-		return true;
+		// Leaving the window (another app, a dialog) saves right away.
+		notify["is-active"].connect (() => {
+			if (!is_active && window_model.is_unsaved) window_model.save_note (this);
+		});
 	}
 
 	private void on_window_model_notes_model_change () {
@@ -406,7 +388,38 @@ public class Folio.Window : Adw.ApplicationWindow {
 		}
 	}
 
+	// The note changed on disk and was loaded again: show it, keeping the
+	// cursor and the scroll near where they were.
+	private void on_buffer_replaced () {
+		var buffer = window_model.current_buffer;
+		if (buffer == null) return;
+		var scroll = edit_view.scrolled_window.vadjustment.value;
+		var old = edit_view.buffer;
+		var offset = old != null ? old.cursor_position : 0;
+		edit_view.buffer = buffer;
+		buffer.begin_user_action.connect (on_window_model_current_buffer_being_user_action);
+		Gtk.TextIter at;
+		buffer.get_iter_at_offset (out at, int.min (offset, buffer.get_char_count ()));
+		buffer.place_cursor (at);
+		Idle.add (() => {
+			edit_view.scrolled_window.vadjustment.value = scroll;
+			return Source.REMOVE;
+		});
+	}
+
+	private Note? last_shown_note = null;
+
 	public void on_update_note (Note? note) {
+		if (note != null) {
+			var previous = last_shown_note;
+			last_shown_note = note;
+			on_update_note_shown (note, previous);
+			return;
+		}
+		on_update_note_shown (null, last_shown_note);
+	}
+
+	private void on_update_note_shown (Note? note, Note? last_shown_note) {
 		if (leaflet.collapsed) {
 			if (note == null) navigate_to_notes ();
 
@@ -433,9 +446,13 @@ public class Folio.Window : Adw.ApplicationWindow {
 
 			note_title.label = (note.is_markdown) ? note.name : note.file_name;
 			// Markdown notes open formatted; new or empty ones open for writing.
-			var settings = new Settings (Config.APP_ID);
-			var empty = window_model.current_buffer.get_char_count () == 0;
-			edit_view.reading = is_markdown && !opening_new_note && !empty && settings.get_boolean ("open-in-reading-mode");
+			// The same note shown again (the list re-selected it) keeps the
+			// mode the user is in.
+			if (note != last_shown_note) {
+				var settings = new Settings (Config.APP_ID);
+				var empty = window_model.current_buffer.get_char_count () == 0;
+				edit_view.reading = is_markdown && !opening_new_note && !empty && settings.get_boolean ("open-in-reading-mode");
+			}
 			opening_new_note = false;
 			update_edit_mode_button ();
 			if (is_markdown || is_text) {
@@ -459,7 +476,6 @@ public class Folio.Window : Adw.ApplicationWindow {
 		// Only hide in desktop no sidebar mode
 		if (!sidebar_revealer.reveal_child)
 			headerbar_edit_view_revealer.reveal_child = false;
-		window_model.is_unsaved = true;
 	}
 
 	public void toast (string text) {
@@ -487,6 +503,33 @@ public class Folio.Window : Adw.ApplicationWindow {
 	public void search_notes (string query) {
 		notes_search_bar.search_mode_enabled = true;
 		notes_search_entry.text = query;
+	}
+
+	// F2: in the notes list, the selected folder or note; elsewhere, the open
+	// note.
+	public void rename_selected () {
+		Object? item = null;
+		var focus = get_focus ();
+		if (focus != null && focus.is_ancestor (notebook_notes_list) || focus == notebook_notes_list) {
+			var model = window_model.notes_model;
+			if (model != null && model.selected != Gtk.INVALID_LIST_POSITION)
+				item = window_model.item_at (model.selected);
+		}
+		var folder = item as NoteFolder;
+		if (folder != null) {
+			if (folder.link != null && !folder.is_link_root) {
+				toast (_("Folders inside a linked folder keep their names"));
+				return;
+			}
+			request_rename_folder (folder);
+			return;
+		}
+		var note = (item as Note) ?? window_model.note;
+		if (note == null) {
+			toast (Strings.SELECT_NOTE_TO_EDIT);
+			return;
+		}
+		request_edit_note (note);
 	}
 
 	public void save_current_note () {
@@ -1328,6 +1371,113 @@ public class Folio.Window : Adw.ApplicationWindow {
 			try_move_note_to_folder (note, paths[i]);
 		});
 		dialog.present (this);
+	}
+
+	// Drag and drop in the notes list: a note or a folder dropped into
+	// `folder` ("" = the notebook root).
+	public bool drop_into (Value value, string folder) {
+		var obj = value.get_object ();
+		var note = obj as Note;
+		if (note != null) {
+			try_move_note_to_folder (note, folder);
+			return true;
+		}
+		var moved = obj as NoteFolder;
+		if (moved != null) {
+			try_move_folder (moved, folder);
+			return true;
+		}
+		return false;
+	}
+
+	public void try_move_folder (NoteFolder folder, string parent) {
+		if (folder.parent_path == parent || folder.rel_path == parent) return;
+		if (parent.has_prefix (folder.rel_path + "/")) {
+			toast (_("A folder can't go inside itself"));
+			return;
+		}
+		if (folder.link != null || link_of_folder (parent) != null) {
+			toast (_("Folders can't be moved into or out of a linked folder"));
+			return;
+		}
+		try {
+			save_current_note ();
+			window_model.move_folder (folder.rel_path, parent);
+		} catch (ProviderError e) {
+			if (e is ProviderError.ALREADY_EXISTS)
+				toast (_("Folder “%s” already exists there").printf (folder.name));
+			else
+				toast (_("Could not move folder"));
+		}
+	}
+
+	// The notes list can be made wider (or narrower) by dragging its right
+	// edge; the width is remembered.
+	private const int SIDEBAR_MIN = 264;
+	private const int CONTENT_MIN = 360;
+
+	private void setup_sidebar_resize () {
+		var handle = new Gtk.Box (Gtk.Orientation.VERTICAL, 0) {
+			width_request = 6,
+			vexpand = true,
+			tooltip_text = _("Drag to resize the list; double-click to reset"),
+		};
+		handle.add_css_class ("sidebar-resize-handle");
+		handle.set_cursor_from_name ("col-resize");
+		sidebar_content.append (handle);
+
+		int start = 0;
+		var drag = new Gtk.GestureDrag ();
+		drag.drag_begin.connect (() => start = leaflet.sidebar.get_width ());
+		drag.drag_update.connect ((dx, dy) => set_sidebar_width (start + (int) dx));
+		drag.drag_end.connect (() => window_state.set_int ("sidebar-width", (int) leaflet.max_sidebar_width));
+		handle.add_controller (drag);
+
+		var reset = new Gtk.GestureClick ();
+		reset.pressed.connect ((n) => {
+			if (n != 2) return;
+			window_state.set_int ("sidebar-width", 0);
+			apply_sidebar_width ();
+		});
+		handle.add_controller (reset);
+
+		apply_sidebar_width ();
+		notify["default-width"].connect (apply_sidebar_width);
+	}
+
+	private void apply_sidebar_width () {
+		var saved = window_state.get_int ("sidebar-width");
+		if (saved <= 0) {
+			leaflet.min_sidebar_width = SIDEBAR_MIN;
+			leaflet.max_sidebar_width = 280;
+			leaflet.sidebar_width_fraction = 0.25;
+			return;
+		}
+		set_sidebar_width (saved);
+	}
+
+	public int leaflet_sidebar_width () {
+		return leaflet.sidebar.get_width ();
+	}
+
+	public void set_sidebar_width (int width) {
+		var total = get_width () > 0 ? get_width () : default_width;
+		var limit = int.max (SIDEBAR_MIN, total - CONTENT_MIN);
+		var w = width.clamp (SIDEBAR_MIN, limit);
+		leaflet.sidebar_width_fraction = 1.0;
+		leaflet.min_sidebar_width = w;
+		leaflet.max_sidebar_width = w;
+	}
+
+	// Drops on the empty part of the notes list go to the notebook root.
+	private void setup_root_drop () {
+		var target = new Gtk.DropTarget (Type.INVALID, Gdk.DragAction.MOVE);
+		target.set_gtypes ({ typeof (Note), typeof (NoteFolder) });
+		target.drop.connect ((value, x, y) => {
+			if (window_model.state != WindowModel.State.NOTEBOOK) return false;
+			return drop_into (value, "");
+		});
+		notebook_notes_list_scroller.add_controller (target);
 	}
 
 	public void try_move_note_to_folder (Note note, string folder) {

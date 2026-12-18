@@ -19,6 +19,19 @@
   <launchable type="desktop-id">@app_id@.desktop</launchable>
 
   <releases>
+    <release type="stable" version="1.2.0" date="2026-12-17">
+      <description translate="no">
+        <p>Dev Notes 1.2.0:</p>
+        <ul>
+          <li>Autosave on by default: notes are saved a moment after you stop typing and when you leave the window.</li>
+          <li>Fixed: text typed after the open note changed on disk was lost.</li>
+          <li>Fixed: an edited note no longer jumps back to the formatted view.</li>
+          <li>F2 renames the selected folder or note.</li>
+          <li>Drag and drop folders and notes, including to the notebook root.</li>
+          <li>The notes list can be widened by dragging its edge.</li>
+        </ul>
+      </description>
+    </release>
     <release type="stable" version="1.1.0" date="2026-12-14">
       <description translate="no">
         <p>Dev Notes 1.1.0:</p>

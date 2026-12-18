@@ -57,12 +57,12 @@
       <description>Displays the "All Notes" notebook at the top of the notebook list</description>
     </key>
     <key name="enable-autosave" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Enable autosave</summary>
       <description>Automatically saves the current note every 30 seconds if the contents have changed (requires app restart)</description>
     </key>
     <key name="autosave-interval" type="i">
-      <default>5</default>
+      <default>2</default>
       <summary>Autosave interval</summary>
       <description>The interval to trigger an automatic save of the note on (in seconds)</description>
     </key>
@@ -203,6 +203,10 @@
     </key>
     <key name="maximized" type="b">
       <default>false</default>
+    </key>
+    <key name="sidebar-width" type="i">
+      <default>0</default>
+      <summary>Width of the notes list chosen by dragging its edge (0 = default)</summary>
     </key>
     <key name="text-scale" type="i">
       <default>100</default>

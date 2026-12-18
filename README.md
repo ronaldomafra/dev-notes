@@ -41,7 +41,8 @@ As notas continuam sendo arquivos `.md` comuns, e os desenhos, arquivos `.svg` a
 - **Barra de ferramentas flutuante**:
   - arraste para onde quiser, ou fixe em qualquer lado do editor;
   - largura do texto e margens ajustadas na própria barra.
-- **Pastas** dentro dos notebooks, em árvore. As notas podem ser arrastadas entre pastas.
+- **Pastas** dentro dos notebooks, em árvore. Notas e pastas se organizam arrastando e soltando; **F2** renomeia; a lista pode ser alargada pela borda.
+- **Salvamento automático**: a nota é gravada um instante depois que você para de digitar e ao sair da janela.
 - **Visão geral do notebook**: cartões de pastas e notas que você organiza livremente, com prévia ao passar o mouse.
 - **Notas formatadas**: a nota abre como página (tabelas, links entre notas, imagens, diagramas); **Ctrl+R** ou o lápis do cabeçalho alternam para editar, e um duplo clique edita naquele trecho. No editor, as tabelas aparecem como grade até o cursor entrar nelas.
 - **Mermaid**: blocos ` ```mermaid ` são desenhados ao vivo num painel lateral enquanto você digita, e cada diagrama pode ser exportado em SVG.
@@ -92,7 +93,10 @@ As notas ficam em `~/.var/app/io.github.ronaldomafra.DevNotes/data`. Para mudar,
   - No campo **Location**, escolha uma pasta que já existe (por exemplo `~/projetos/meu-app/docs`) para editar os arquivos que estão nela.
 - **Pastas**: botão de pasta no topo da lista (`Ctrl+Alt+N`).
 - **Notas**: `+` (`Ctrl+N`). A nota nova vai para a pasta selecionada.
-- Para mover uma nota, arraste-a sobre uma pasta, ou use **Move to Folder…** no menu dela.
+- **Arrastar e soltar** organiza notas e pastas: sobre uma pasta, entra nela; sobre uma nota, vai para a pasta dela; no espaço vazio da lista, vai para a raiz. Também há **Move to Folder…** no menu da nota.
+- **F2** renomeia a pasta ou nota selecionada (no editor, a nota aberta).
+- Para ver nomes longos, **arraste a borda direita da lista** para alargá-la; um duplo clique na borda volta ao padrão.
+- As notas são **salvas sozinhas** 2 s depois que você para de digitar e ao sair da janela (Preferences → Enable autosave).
 
 ### 2. Escrevendo
 
@@ -112,7 +116,7 @@ A barra de ferramentas flutua sobre o editor:
 | `Ctrl+Enter` | Linha horizontal | `Ctrl+Shift+T` | Tabela |
 | `Ctrl+F` | Buscar notas | `Ctrl+S` | Salvar |
 | `Ctrl+Shift+G` | Visão geral do notebook | `F9` | Mostrar ou ocultar a barra lateral |
-| `Ctrl+R` | Alternar entre ler e editar | | |
+| `Ctrl+R` | Alternar entre ler e editar | `F2` | Renomear pasta ou nota |
 
 ### 3. Diagramas Mermaid
 

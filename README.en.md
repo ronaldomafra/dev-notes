@@ -41,7 +41,8 @@ Notes stay as plain `.md` files and drawings as `.svg` files next to them, so gi
 - **Floating toolbar**:
   - drag it anywhere, or dock it to any side of the editor;
   - text width and margins are set right from the toolbar.
-- **Folders** inside notebooks, shown as a tree. Notes can be dragged between folders.
+- **Folders** inside notebooks, shown as a tree. Notes and folders are organized by drag and drop; **F2** renames; the list can be widened by its edge.
+- **Autosave**: the note is written a moment after you stop typing and when you leave the window.
 - **Notebook overview**: cards for folders and notes that you can arrange freely, with a preview when you hover over a card.
 - **Formatted notes**: a note opens as a page (tables, links between notes, images, diagrams); **Ctrl+R** or the pencil in the header switch to editing, and a double-click edits that spot. In the editor, tables show as a grid until the cursor enters them.
 - **Mermaid**: ` ```mermaid ` blocks are drawn live in a side panel as you type, and each diagram can be exported as SVG.
@@ -90,7 +91,10 @@ Notes are stored in `~/.var/app/io.github.ronaldomafra.DevNotes/data`. To change
   - In the **Location** field, pick an existing folder (for example `~/projects/my-app/docs`) to edit the files that are already there.
 - **Folders**: the folder button at the top of the list (`Ctrl+Alt+N`).
 - **Notes**: `+` (`Ctrl+N`). A new note goes into the selected folder.
-- To move a note, drag it onto a folder, or use **Move to Folder…** in its menu.
+- **Drag and drop** organizes notes and folders: onto a folder, it goes in; onto a note, into that note's folder; onto the empty part of the list, to the root. There's also **Move to Folder…** in the note menu.
+- **F2** renames the selected folder or note (in the editor, the open note).
+- To see long names, **drag the right edge of the list** to widen it; a double-click on the edge resets it.
+- Notes are **saved automatically** 2 s after you stop typing and when you leave the window (Preferences → Enable autosave).
 
 ### 2. Writing
 
@@ -110,7 +114,7 @@ The toolbar floats over the editor:
 | `Ctrl+Enter` | Horizontal rule | `Ctrl+Shift+T` | Table |
 | `Ctrl+F` | Search notes | `Ctrl+S` | Save |
 | `Ctrl+Shift+G` | Notebook overview | `F9` | Show or hide the sidebar |
-| `Ctrl+R` | Switch between reading and editing | | |
+| `Ctrl+R` | Switch between reading and editing | `F2` | Rename folder or note |
 
 ### 3. Mermaid diagrams
 

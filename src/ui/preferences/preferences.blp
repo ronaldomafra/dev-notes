@@ -236,7 +236,7 @@ template $FolioPreferencesWindow : Adw.PreferencesDialog {
       Adw.ActionRow {
 
         title: _("Enable autosave");
-        subtitle: _("Automatically saves the current note at an interval if the contents have changed");
+        subtitle: _("Saves the note a moment after you stop typing, and when you leave the window");
         icon-name: "document-save-symbolic";
         activatable-widget: enable_autosave;
 
@@ -247,7 +247,7 @@ template $FolioPreferencesWindow : Adw.PreferencesDialog {
       Adw.ComboRow autosave_interval {
 
         title: _("Autosave interval");
-        subtitle: _("The interval to trigger an automatic save of the note on (in seconds)");
+        subtitle: _("Seconds after the last change");
         icon-name: "alarm-symbolic";
       }
       Adw.ActionRow {

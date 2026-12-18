@@ -290,6 +290,7 @@ headerbar.overlaid {
   outline-offset: -1px;
 }
 
+.notebook-sidebar listview .folder-row.dragged,
 .notebook-sidebar listview .note-card.dragged {
   background-color: shade(mix(@window_bg_color, #fff, 0.04), 1.4);
 }
@@ -313,6 +314,7 @@ headerbar.overlaid {
   opacity: .8;
 }
 
+.note-card.drop-target,
 .folder-row.drop-target {
   outline: 2px dashed alpha(@accent_color, .7);
   outline-offset: 2px;
@@ -611,4 +613,13 @@ dialog.cheatsheet headerbar {
 .overview-preview .overview-quote {
   border-left: 3px solid alpha(@window_fg_color, .2);
   padding-left: 8px;
+}
+
+/* Right edge of the notes list: drag to resize */
+.sidebar-resize-handle {
+  margin-left: -3px;
+  background: transparent;
+}
+.sidebar-resize-handle:hover {
+  background: alpha(@accent_color, .35);
 }

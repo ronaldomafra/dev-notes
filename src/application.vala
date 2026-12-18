@@ -70,6 +70,7 @@ public class Folio.Application : Adw.Application {
 		set_accels_for_action ("app.show-overview", {"<primary><shift>g"});
 
 		set_accels_for_action ("app.edit-note", {"<primary>e"});
+		set_accels_for_action ("win.rename-selected", {"F2"});
 		set_accels_for_action ("app.edit-notebook", {"<primary><shift>e"});
 
 		set_accels_for_action ("win.format-bold", {"<primary>b"});
