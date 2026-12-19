@@ -116,7 +116,11 @@ marked.use({
     image(token) {
       const drawing = /\.(drawio|excalidraw)\.svg$/i.test(token.href || "");
       const title = token.title ? ` title="${escapeHtml(token.title)}"` : "";
-      return `<img src="${escapeHtml(token.href || "")}" alt="${escapeHtml(token.text || "")}"${title}` +
+      // Drawings change on disk (an agent or the editor saves them): a new
+      // URL per render keeps WebKit from showing the cached old picture.
+      const href = token.href || "";
+      const src = drawing && !/^[a-z][a-z0-9+.-]*:/i.test(href) ? `${href}?v=${renderStamp}` : href;
+      return `<img src="${escapeHtml(src)}" alt="${escapeHtml(token.text || "")}"${title}` +
         (drawing ? ` class="drawing" data-drawing="${escapeHtml(token.href)}"` : "") + ">";
     },
   },
@@ -135,7 +139,10 @@ async function renderMermaid() {
 }
 
 // data: { markdown, base, dark, empty, font?, size?, mono?, width?, scroll? }
+let renderStamp = 0;
+
 async function devnotesRender(data) {
+  renderStamp = Date.now();
   setTheme(!!data.dark);
   document.getElementById("base").href = data.base || "file:///";
   const style = document.body.style;
